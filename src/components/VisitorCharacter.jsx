@@ -22,41 +22,16 @@ const AVATAR_STYLES = {
   },
 }
 
-function wrapChatMessage(message, maxChars = 24, maxLines = 5) {
-  const words = String(message ?? '').trim().split(/\s+/).filter(Boolean)
-  const lines = []
-  let currentLine = ''
+function truncateChatMessage(message, maxChars = 28) {
+  const text = String(message ?? '').trim().replace(/\s+/g, ' ')
+  if (text.length <= maxChars) return text
 
-  const pushLine = (line) => {
-    if (line) lines.push(line)
-  }
+  const shortened = text
+    .slice(0, maxChars - 3)
+    .replace(/\s+\S*$/, '')
+    .trim()
 
-  words.forEach((word) => {
-    let remaining = word
-    while (remaining.length > maxChars) {
-      if (currentLine) {
-        pushLine(currentLine)
-        currentLine = ''
-      }
-      pushLine(remaining.slice(0, maxChars))
-      remaining = remaining.slice(maxChars)
-    }
-
-    const candidate = currentLine ? `${currentLine} ${remaining}` : remaining
-    if (candidate.length > maxChars) {
-      pushLine(currentLine)
-      currentLine = remaining
-    } else {
-      currentLine = candidate
-    }
-  })
-
-  pushLine(currentLine)
-  if (lines.length > maxLines) {
-    lines.length = maxLines
-    lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, maxChars - 1)}…`
-  }
-  return lines.join('\n')
+  return `${shortened || text.slice(0, maxChars - 3)}...`
 }
 
 function dampAngle(current, target, smoothing, delta) {
@@ -75,10 +50,7 @@ function VisitorCharacter({ player, chatMessage, isLocal = false }) {
   const animationTime = useRef(Math.random() * Math.PI * 2)
 
   const style = AVATAR_STYLES[player?.avatarType] ?? AVATAR_STYLES.male
-  const wrappedChatMessage = chatMessage ? wrapChatMessage(chatMessage.message) : ''
-  const chatLineCount = wrappedChatMessage ? wrappedChatMessage.split('\n').length : 1
-  const chatBubbleHeight = Math.max(0.3, chatLineCount * 0.16 + 0.16)
-  const chatBubbleBottom = 2.34
+  const chatBubbleText = chatMessage ? truncateChatMessage(chatMessage.message) : ''
 
   useFrame((_, delta) => {
     if (!groupRef.current) return
@@ -202,21 +174,21 @@ function VisitorCharacter({ player, chatMessage, isLocal = false }) {
       </Billboard>
 
       {chatMessage && (
-        <Billboard position={[0, chatBubbleBottom + chatBubbleHeight / 2, 0]} follow>
-          <RoundedBox args={[1.8, chatBubbleHeight, 0.04]} radius={0.055} smoothness={4} position={[0, 0, -0.02]}>
+        <Billboard position={[0, 2.49, 0]} follow>
+          <RoundedBox args={[1.8, 0.3, 0.04]} radius={0.055} smoothness={4} position={[0, 0, -0.02]}>
             <meshBasicMaterial color="white" transparent opacity={0.94} side={THREE.DoubleSide} />
           </RoundedBox>
           <Text
             position={[0, 0, 0.02]}
-            fontSize={0.12}
+            fontSize={0.105}
             color="black"
             anchorX="center"
             anchorY="middle"
             maxWidth={1.58}
-            lineHeight={0.16}
+            whiteSpace="nowrap"
             textAlign="center"
           >
-            {wrappedChatMessage}
+            {chatBubbleText}
           </Text>
         </Billboard>
       )}
