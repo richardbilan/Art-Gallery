@@ -5,15 +5,53 @@ import { io } from 'socket.io-client'
 import GalleryRoom from './GalleryRoom'
 import OtherPlayer from './OtherPlayer'
 import ChatUI from './ChatUI'
+import MobileControls from './MobileControls'
 import './Gallery.css'
 
 const socket = io('http://localhost:3001')
+
+const detectTouchDevice = () => {
+  if (typeof window === 'undefined') return false
+  const touchPoints = navigator.maxTouchPoints || navigator.msMaxTouchPoints || 0
+  const hasPointerMediaQuery = typeof window.matchMedia === 'function'
+  const coarsePointer = hasPointerMediaQuery && window.matchMedia('(pointer: coarse)').matches
+  // A touchscreen laptop can still have a fine mouse pointer. Keep the
+  // desktop controls in that case; switch to the touch layout when the
+  // primary pointer is coarse or the touch surface is tablet-sized.
+  const compactTouchSurface = !hasPointerMediaQuery && touchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) < 900
+  return Boolean(coarsePointer || compactTouchSurface)
+}
 
 function Gallery({ user, onLogout }) {
   const [players, setPlayers] = useState({})
   const [chatMessages, setChatMessages] = useState([])
   const [myPosition, setMyPosition] = useState([0, 1.6, 5])
-  const cameraRef = useRef()
+  const [isTouchDevice, setIsTouchDevice] = useState(detectTouchDevice)
+  const inputRef = useRef({
+    moveX: 0,
+    moveY: 0,
+    lookDeltaX: 0,
+    lookDeltaY: 0,
+    jumpRequested: false,
+  })
+
+  useEffect(() => {
+    const updateDeviceMode = () => setIsTouchDevice(detectTouchDevice())
+    const pointerQuery = window.matchMedia?.('(pointer: coarse)')
+
+    window.addEventListener('resize', updateDeviceMode)
+    window.addEventListener('orientationchange', updateDeviceMode)
+    pointerQuery?.addEventListener?.('change', updateDeviceMode)
+    // Safari versions that predate MediaQueryList.addEventListener.
+    pointerQuery?.addListener?.(updateDeviceMode)
+
+    return () => {
+      window.removeEventListener('resize', updateDeviceMode)
+      window.removeEventListener('orientationchange', updateDeviceMode)
+      pointerQuery?.removeEventListener?.('change', updateDeviceMode)
+      pointerQuery?.removeListener?.(updateDeviceMode)
+    }
+  }, [])
 
   useEffect(() => {
     socket.emit('join', user)
@@ -81,7 +119,11 @@ function Gallery({ user, onLogout }) {
         <pointLight position={[0, 3, 15]} intensity={0.5} color="#fff5e6" />
         <pointLight position={[0, 3, -15]} intensity={0.5} color="#fff5e6" />
         
-        <GalleryRoom onPositionChange={handleMove} />
+        <GalleryRoom
+          onPositionChange={handleMove}
+          inputRef={inputRef}
+          touchEnabled={isTouchDevice}
+        />
         
         {Object.entries(players).map(([id, player]) => (
           id !== user.id && (
@@ -93,10 +135,12 @@ function Gallery({ user, onLogout }) {
           )
         ))}
         
-        <PointerLockControls />
+        {!isTouchDevice && <PointerLockControls />}
       </Canvas>
 
-      <ChatUI messages={chatMessages} onSendMessage={handleSendMessage} />
+      {isTouchDevice && <MobileControls inputRef={inputRef} />}
+
+      <ChatUI messages={chatMessages} onSendMessage={handleSendMessage} mobile={isTouchDevice} />
     </div>
   )
 }

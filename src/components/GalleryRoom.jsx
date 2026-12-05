@@ -82,7 +82,79 @@ function collidesWithWall(x, z, eyeHeight) {
   })
 }
 
-function GalleryRoom({ onPositionChange }) {
+const WALL_TRIM_COLOR = '#5a3825'
+const WALL_TRIM_HEIGHT = 0.26
+const WALL_TRIM_DEPTH = 0.14
+const WALL_THICKNESS = 1
+
+// Every visible wall segment uses the same pair of trims. A wall can expose
+// one or both faces, which keeps decorations on the room side without ever
+// bridging a doorway or passage opening.
+function WallDecoration({ id, axis = 'z', length, center, bottomY, topY, sides = [1] }) {
+  const [centerX, , centerZ] = center
+  const size = axis === 'x'
+    ? [length, WALL_TRIM_HEIGHT, WALL_TRIM_DEPTH]
+    : [WALL_TRIM_DEPTH, WALL_TRIM_HEIGHT, length]
+
+  return (
+    <group name={`wall-decoration-${id}`}>
+      {sides.map((side) => {
+        const facePosition = axis === 'x'
+          ? [centerX, 0, centerZ + side * (WALL_THICKNESS / 2 + WALL_TRIM_DEPTH / 2)]
+          : [centerX + side * (WALL_THICKNESS / 2 + WALL_TRIM_DEPTH / 2), 0, centerZ]
+
+        return (
+          <group key={`${id}-${side}`}>
+            <mesh position={[facePosition[0], bottomY + WALL_TRIM_HEIGHT / 2, facePosition[2]]}>
+              <boxGeometry args={size} />
+              <meshStandardMaterial color={WALL_TRIM_COLOR} roughness={0.5} />
+            </mesh>
+            <mesh position={[facePosition[0], topY - WALL_TRIM_HEIGHT / 2, facePosition[2]]}>
+              <boxGeometry args={size} />
+              <meshStandardMaterial color={WALL_TRIM_COLOR} roughness={0.5} />
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
+}
+
+const WALL_DECORATIONS = [
+  // Ground floor main hall and room partitions.
+  { id: 'ground-main-left', axis: 'z', length: 20, center: [-10, 0, 0], bottomY: 0, topY: 4.5, sides: [1] },
+  { id: 'ground-main-right-north', axis: 'z', length: 7.5, center: [10, 0, 6.25], bottomY: 0, topY: 4.5, sides: [-1] },
+  { id: 'ground-main-right-south', axis: 'z', length: 7.5, center: [10, 0, -6.25], bottomY: 0, topY: 4.5, sides: [-1] },
+  { id: 'ground-north-left', axis: 'z', length: 10, center: [-10, 0, -15], bottomY: 0, topY: 4.5, sides: [1] },
+  { id: 'ground-north-right', axis: 'z', length: 10, center: [10, 0, -15], bottomY: 0, topY: 4.5, sides: [-1] },
+  { id: 'ground-north-back', axis: 'x', length: 20, center: [0, 0, -20], bottomY: 0, topY: 4.5, sides: [1] },
+  { id: 'ground-south-left', axis: 'z', length: 10, center: [-10, 0, 15], bottomY: 0, topY: 4.5, sides: [1] },
+  { id: 'ground-south-right', axis: 'z', length: 10, center: [10, 0, 15], bottomY: 0, topY: 4.5, sides: [-1] },
+  { id: 'ground-south-front', axis: 'x', length: 20, center: [0, 0, 20], bottomY: 0, topY: 4.5, sides: [-1] },
+
+  // Outer boundary and passage walls. The divider at x=20 is decorated on
+  // both faces, while its split segments leave the central opening clear.
+  { id: 'outer-left', axis: 'z', length: 40, center: [-20, 0, 0], bottomY: 0, topY: 4.5, sides: [1] },
+  { id: 'outer-right-north', axis: 'z', length: 17.5, center: [20, 0, 11.25], bottomY: 0, topY: 4.5, sides: [-1, 1] },
+  { id: 'outer-right-south', axis: 'z', length: 17.5, center: [20, 0, -11.25], bottomY: 0, topY: 4.5, sides: [-1, 1] },
+  { id: 'passage-end-north', axis: 'x', length: 10, center: [15, 0, -20], bottomY: 0, topY: 8.5, sides: [1] },
+  { id: 'passage-end-south', axis: 'x', length: 10, center: [15, 0, 20], bottomY: 0, topY: 8.5, sides: [-1] },
+  { id: 'new-gallery-right', axis: 'z', length: 40, center: [30, 0, 0], bottomY: 0, topY: 4.5, sides: [-1] },
+  { id: 'new-gallery-back', axis: 'x', length: 10, center: [25, 0, -20], bottomY: 0, topY: 4.5, sides: [1] },
+  { id: 'new-gallery-front', axis: 'x', length: 10, center: [25, 0, 20], bottomY: 0, topY: 4.5, sides: [-1] },
+
+  // Upper floor walls (the bottom trim sits on the upper floor at y=4).
+  { id: 'upper-main-left', axis: 'z', length: 20, center: [-10, 0, 0], bottomY: 4, topY: 8.5, sides: [1] },
+  { id: 'upper-main-right', axis: 'z', length: 20, center: [10, 0, 0], bottomY: 4, topY: 8.5, sides: [-1] },
+  { id: 'upper-north-left', axis: 'z', length: 10, center: [-10, 0, -15], bottomY: 4, topY: 8.5, sides: [1] },
+  { id: 'upper-north-right', axis: 'z', length: 10, center: [10, 0, -15], bottomY: 4, topY: 8.5, sides: [-1] },
+  { id: 'upper-north-back', axis: 'x', length: 20, center: [0, 0, -20], bottomY: 4, topY: 8.5, sides: [1] },
+  { id: 'upper-south-left', axis: 'z', length: 10, center: [-10, 0, 15], bottomY: 4, topY: 8.5, sides: [1] },
+  { id: 'upper-south-right', axis: 'z', length: 10, center: [10, 0, 15], bottomY: 4, topY: 8.5, sides: [-1] },
+  { id: 'upper-south-front', axis: 'x', length: 20, center: [0, 0, 20], bottomY: 4, topY: 8.5, sides: [-1] },
+]
+
+function GalleryRoom({ onPositionChange, inputRef, touchEnabled = false }) {
   const { camera } = useThree()
   const moveForward = useRef(false)
   const moveBackward = useRef(false)
@@ -95,11 +167,12 @@ function GalleryRoom({ onPositionChange }) {
   useEffect(() => {
     const handleKeyDown = (event) => {
       switch (event.code) {
-        case 'KeyW': moveForward.current = true; break
-        case 'KeyS': moveBackward.current = true; break
-        case 'KeyA': moveLeft.current = true; break
-        case 'KeyD': moveRight.current = true; break
+        case 'KeyW': moveForward.current = true; event.preventDefault(); break
+        case 'KeyS': moveBackward.current = true; event.preventDefault(); break
+        case 'KeyA': moveLeft.current = true; event.preventDefault(); break
+        case 'KeyD': moveRight.current = true; event.preventDefault(); break
         case 'Space': 
+          event.preventDefault()
           if (!isJumping.current) {
             isJumping.current = true
             jumpVelocity.current = 8
@@ -129,6 +202,37 @@ function GalleryRoom({ onPositionChange }) {
   useFrame((state, delta) => {
     const speed = 5
 
+    // Touch camera input feeds the same camera used by desktop pointer lock.
+    // The overlay only writes deltas into inputRef; applying them here keeps
+    // movement, collision, and multiplayer position updates in one loop.
+    if (touchEnabled && inputRef?.current) {
+      // Keep the camera upright. Only yaw and pitch are user-controlled;
+      // preserving any inherited Z rotation makes the whole gallery appear
+      // diagonally tilted after switching into touch mode.
+      camera.rotation.order = 'YXZ'
+      camera.rotation.z = 0
+      const { lookDeltaX = 0, lookDeltaY = 0 } = inputRef.current
+      if (lookDeltaX || lookDeltaY) {
+        camera.rotation.y -= lookDeltaX * 0.003
+        camera.rotation.x -= lookDeltaY * 0.003
+        camera.rotation.x = THREE.MathUtils.clamp(
+          camera.rotation.x,
+          -Math.PI / 2 + 0.05,
+          Math.PI / 2 - 0.05
+        )
+        inputRef.current.lookDeltaX = 0
+        inputRef.current.lookDeltaY = 0
+      }
+
+      if (inputRef.current.jumpRequested) {
+        if (!isJumping.current) {
+          isJumping.current = true
+          jumpVelocity.current = 8
+        }
+        inputRef.current.jumpRequested = false
+      }
+    }
+
     // Get camera's forward and right vectors
     const forward = new THREE.Vector3()
     const right = new THREE.Vector3()
@@ -144,6 +248,14 @@ function GalleryRoom({ onPositionChange }) {
     if (moveBackward.current) moveDir.sub(forward)
     if (moveLeft.current) moveDir.sub(right)
     if (moveRight.current) moveDir.add(right)
+
+    if (touchEnabled && inputRef?.current) {
+      const { moveX = 0, moveY = 0 } = inputRef.current
+      moveDir.addScaledVector(right, moveX)
+      // A joystick pushed upward has a negative Y value, so invert it for
+      // the camera's forward direction.
+      moveDir.addScaledVector(forward, -moveY)
+    }
     
     moveDir.normalize()
     
@@ -376,19 +488,6 @@ function GalleryRoom({ onPositionChange }) {
         <boxGeometry args={[10, 4.5, 1]} />
         <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
       </mesh>
-      {/* Matching wood trim on both faces of the closed stair-side wall. */}
-      {[9.5, 10.5].map((x) => (
-        <group key={`stair-wall-ground-trim-${x}`}>
-          <mesh position={[x, 0.15, 15]} rotation={[0, Math.PI / 2, 0]}>
-            <boxGeometry args={[10, 0.3, 0.1]} />
-            <meshStandardMaterial color="#8b7355" roughness={0.5} />
-          </mesh>
-          <mesh position={[x, 4.35, 15]} rotation={[0, Math.PI / 2, 0]}>
-            <boxGeometry args={[10, 0.2, 0.15]} />
-            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-          </mesh>
-        </group>
-      ))}
       <mesh position={[0, 2.25, 20]} receiveShadow>
         <boxGeometry args={[20, 4.5, 1]} />
         <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
@@ -480,104 +579,11 @@ function GalleryRoom({ onPositionChange }) {
         <boxGeometry args={[10, 4.5, 1]} />
         <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
       </mesh>
-      {/* Continue the wood trim across the upper wall section. */}
-      {[9.5, 10.5].map((x) => (
-        <group key={`stair-wall-upper-trim-${x}`}>
-          <mesh position={[x, 4.15, 15]} rotation={[0, Math.PI / 2, 0]}>
-            <boxGeometry args={[10, 0.3, 0.1]} />
-            <meshStandardMaterial color="#8b7355" roughness={0.5} />
-          </mesh>
-          <mesh position={[x, 8.35, 15]} rotation={[0, Math.PI / 2, 0]}>
-            <boxGeometry args={[10, 0.2, 0.15]} />
-            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-          </mesh>
-        </group>
-      ))}
       <mesh position={[0, 6.25, 20]} receiveShadow>
         <boxGeometry args={[20, 4.5, 1]} />
         <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
       </mesh>
       
-      {/* Second Floor Baseboards */}
-      <mesh position={[-9.5, 4.15, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[20, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[9.5, 4.15, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[20, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      {/* Baseboards - Second Floor North Room */}
-      <mesh position={[-5, 4.15, -19.5]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[5, 4.15, -19.5]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[-15, 4.15, -15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[15, 4.15, -15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      {/* Baseboards - Second Floor South Room */}
-      <mesh position={[-5, 4.15, 19.5]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[5, 4.15, 19.5]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[-15, 4.15, 15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      
-      {/* Second Floor Crown Molding */}
-      <mesh position={[-9.5, 8.35, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[20, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[9.5, 8.35, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[20, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      {/* Crown Molding - Second Floor North Room */}
-      <mesh position={[-5, 8.35, -19.5]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[5, 8.35, -19.5]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[-15, 8.35, -15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[15, 8.35, -15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      {/* Crown Molding - Second Floor South Room */}
-      <mesh position={[-5, 8.35, 19.5]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[5, 8.35, 19.5]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[-15, 8.35, 15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-
       {/* Staircase in Main Hall leading to Second Floor */}
       <group position={[8, 0, 9.5]}>
         {/* Stair landing platform - solid */}
@@ -655,34 +661,6 @@ function GalleryRoom({ onPositionChange }) {
         <boxGeometry args={[10, 4.5, 1]} />
         <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
       </mesh>
-      {/* The central passage stays visually clear; its wall baseboards are
-          intentionally omitted so no lower trim projects into the walkway. */}
-      <mesh position={[30, 0.15, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[40, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[25, 0.15, -20]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[25, 0.15, 20]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      {/* Matching upper corridor trims are also omitted, leaving the wall
-          faces continuous through the center of the passage. */}
-      <mesh position={[30, 4.35, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[40, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[25, 4.35, -20]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[25, 4.35, 20]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
       {/* Ceiling lights */}
       {[0, -10, 10].map((z) => (
         <group key={`new-room-light-${z}`}>
@@ -702,99 +680,11 @@ function GalleryRoom({ onPositionChange }) {
         </group>
       ))}
 
-      {/* Baseboards - Main Hall */}
-      <mesh position={[-9.5, 0.15, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[20, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      {/* Right wall baseboards with opening (z=-2.5 to 2.5) */}
-      <mesh position={[9.5, 0.15, -6.25]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[7.5, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[9.5, 0.15, 6.25]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[7.5, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      {/* Baseboards - North Room */}
-      <mesh position={[-5, 0.15, -19.5]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[5, 0.15, -19.5]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[-15, 0.15, -15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[15, 0.15, -15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      {/* Baseboards - South Room */}
-      <mesh position={[-5, 0.15, 19.5]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[5, 0.15, 19.5]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      <mesh position={[-15, 0.15, 15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.3, 0.1]} />
-        <meshStandardMaterial color="#8b7355" roughness={0.5} />
-      </mesh>
-      {/* The old South Room trim was positioned at x=15, free-standing in
-          the passage. The visible wall is at x=10, so those two strips were
-          removed instead of leaving brown bars across the walkway. */}
-
-      {/* Crown Molding - Main Hall */}
-      <mesh position={[-9.5, 4.35, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[20, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      {/* Right wall crown molding with opening (z=-2.5 to 2.5) */}
-      <mesh position={[9.5, 4.35, -6.25]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[7.5, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[9.5, 4.35, 6.25]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[7.5, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      {/* Crown Molding - North Room */}
-      <mesh position={[-5, 4.35, -19.5]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[5, 4.35, -19.5]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[-15, 4.35, -15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[15, 4.35, -15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      {/* Crown Molding - South Room */}
-      <mesh position={[-5, 4.35, 19.5]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[5, 4.35, 19.5]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      <mesh position={[-15, 4.35, 15]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[10, 0.2, 0.15]} />
-        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
-      </mesh>
-      {/* Stair-side wall crown trim is defined with the matching upper wall trim above. */}
+      {/* All wall crowns and baseboards are generated from one shared segment
+          list. Doorways and passage openings stay untrimmed by definition. */}
+      {WALL_DECORATIONS.map((wall) => (
+        <WallDecoration key={wall.id} {...wall} />
+      ))}
 
       {/* Wall Sconces - Main Hall Left Wall */}
       {[-4, 0, 4].map((z) => (

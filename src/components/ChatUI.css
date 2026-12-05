@@ -9,6 +9,9 @@
   border-radius: 12px;
   overflow: hidden;
   z-index: 100;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .chat-messages {
@@ -76,4 +79,125 @@
 
 .chat-input button:hover {
   background: #3a8eef;
+}
+
+.mobile-chat-toggle {
+  display: none;
+}
+
+.chat-header {
+  display: none;
+}
+
+.chat-close-button {
+  border: 0;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chat-close-button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.chat-ui-mobile.mobile-closed {
+  display: none;
+}
+
+.chat-ui-mobile.mobile-open {
+  display: block;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 136px);
+  width: min(320px, calc(100vw - 150px));
+  max-height: 40vh;
+  border-radius: 10px;
+  z-index: 101;
+}
+
+.chat-ui-mobile .chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0.6rem 0.75rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mobile-chat-toggle {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: rgba(20, 24, 32, 0.78);
+  backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  z-index: 102;
+}
+
+.mobile-chat-toggle svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-chat-toggle:active {
+  transform: scale(0.94);
+  background: rgba(45, 53, 68, 0.9);
+}
+
+.mobile-chat-toggle-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .chat-ui {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 136px);
+    width: min(290px, calc(100vw - 150px));
+    max-height: 32vh;
+    border-radius: 10px;
+  }
+
+  .chat-messages {
+    max-height: 18vh;
+    padding: 0.7rem;
+  }
+
+  .chat-input {
+    padding: 0.55rem;
+  }
+
+  .chat-input input,
+  .chat-input button {
+    min-height: 36px;
+    font-size: 0.8rem;
+  }
 }

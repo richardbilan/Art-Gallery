@@ -2,12 +2,17 @@
   width: 100vw;
   height: 100vh;
   position: relative;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .logout-button {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(20px, env(safe-area-inset-right));
   padding: 10px 20px;
   background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(10px);
@@ -22,4 +27,11 @@
 
 .logout-button:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 700px) {
+  .logout-button {
+    padding: 8px 14px;
+    font-size: 0.8rem;
+  }
 }
