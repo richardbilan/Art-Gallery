@@ -122,6 +122,20 @@ const WALL_DECORATIONS = [
 const ARTWORK_INTERACTION_DISTANCE = 4.5
 const ARTWORK_FACING_DOT = 0.62
 
+// Eye height for the actual stair meshes. The player position stores eye
+// height, while the visible avatar is placed 1.8 units below it.
+function getStairEyeHeight(worldZ) {
+  if (worldZ < 10.3) return 2.025 // lower landing top: y = 0.225
+  // The upper landing spans world z=16.95..19.45. Switch to its surface
+  // as soon as the player enters it so the avatar is never embedded in the
+  // landing while the final steps pass underneath that platform.
+  if (worldZ < 16.95) {
+    const stepIndex = THREE.MathUtils.clamp(Math.floor((worldZ - 10.3) / 0.7), 0, 10)
+    return 2.11 + stepIndex * 0.4 // tread top plus eye height
+  }
+  return 6.575 // upper landing top: y = 4.775
+}
+
 function isEditableTarget(target) {
   return typeof HTMLElement !== 'undefined' && target instanceof HTMLElement && (
     target.isContentEditable ||
@@ -462,10 +476,7 @@ function GalleryRoom({
     // Handle stairs and second floor height
     // Staircase area (solid centered: x: 6 to 10, z: 9.5 to 19.5)
     if (newX > 6 && newX < 10 && newZ > 9.5 && newZ < 19.5) {
-      // Calculate height based on stair position (11 steps, 0.4 height each, 0.7 depth each)
-      const stairProgress = (newZ - 9.5) / 8.5
-      const targetHeight = Math.min(stairProgress * 4.4, 4.4)
-      const stairGroundY = 1.8 + targetHeight
+      const stairGroundY = getStairEyeHeight(newZ)
       
       // Apply jump physics on stairs
       if (isJumping.current) {
@@ -479,7 +490,9 @@ function GalleryRoom({
           jumpVelocity.current = 0
         }
       } else {
-        playerPosition.y = THREE.MathUtils.lerp(playerPosition.y, stairGroundY, 0.1)
+        // Snap to each tread so the avatar does not sink into the steps while
+        // walking upward or downward.
+        playerPosition.y = stairGroundY
       }
     }
     
@@ -500,7 +513,7 @@ function GalleryRoom({
           jumpVelocity.current = 0
         }
       } else {
-        playerPosition.y = THREE.MathUtils.lerp(playerPosition.y, 5.8, 0.1)
+        playerPosition.y = 5.8
       }
       
       // Prevent walking through floor opening above staircase on second floor
@@ -524,7 +537,7 @@ function GalleryRoom({
           jumpVelocity.current = 0
         }
       } else {
-        playerPosition.y = THREE.MathUtils.lerp(playerPosition.y, 1.8, 0.1)
+        playerPosition.y = 1.8
       }
     }
     
