@@ -1,0 +1,1035 @@
+import { useRef, useEffect } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+
+const artworks = [
+  // North Room
+  { id: 1, position: [-4, 2.2, -19], rotation: [0, 0, 0], title: 'Northern Light', color: '#74b9ff' },
+  { id: 2, position: [4, 2.2, -19], rotation: [0, 0, 0], title: 'Arctic Dawn', color: '#81ecec' },
+  { id: 3, position: [-19, 2.2, -14], rotation: [0, Math.PI / 2, 0], title: 'Ice Palace', color: '#a29bfe' },
+  { id: 4, position: [-19, 2.2, -6], rotation: [0, Math.PI / 2, 0], title: 'Frozen Lake', color: '#dfe6e9' },
+  // South Room
+  { id: 5, position: [-4, 2.2, 19], rotation: [0, Math.PI, 0], title: 'Southern Sun', color: '#fdcb6e' },
+  { id: 6, position: [4, 2.2, 19], rotation: [0, Math.PI, 0], title: 'Desert Rose', color: '#e17055' },
+  { id: 7, position: [19, 2.2, -6], rotation: [0, -Math.PI / 2, 0], title: 'Canyon Wall', color: '#d63031' },
+  { id: 8, position: [19, 2.2, 6], rotation: [0, -Math.PI / 2, 0], title: 'Red Rocks', color: '#e84393' },
+  // Main Hall
+  { id: 9, position: [-9.4, 2.2, -5], rotation: [0, Math.PI / 2, 0], title: 'Gallery View', color: '#6c5ce7' },
+  { id: 10, position: [-9.4, 2.2, 5], rotation: [0, Math.PI / 2, 0], title: 'Morning Light', color: '#a29bfe' },
+  // Passage artwork on the new gallery side
+  { id: 11, position: [19.4, 2.2, 8], rotation: [0, -Math.PI / 2, 0], title: 'Hidden Path', color: '#fd79a8' },
+  // New Extended Gallery Room
+  { id: 12, position: [29.4, 2.2, -10], rotation: [0, -Math.PI / 2, 0], title: 'Eternal Echo', color: '#00cec9' },
+  { id: 13, position: [29.4, 2.2, 10], rotation: [0, -Math.PI / 2, 0], title: 'Silent Dreams', color: '#e17055' },
+  { id: 14, position: [25, 2.2, -19.4], rotation: [0, 0, 0], title: 'Cosmic Flow', color: '#fdcb6e' },
+  { id: 15, position: [25, 2.2, 19.4], rotation: [0, Math.PI, 0], title: 'Urban Pulse', color: '#6c5ce7' },
+  // Additional pieces fill the open wall bays without narrowing any passage.
+  { id: 16, position: [-9.4, 2.2, -8], rotation: [0, Math.PI / 2, 0], title: 'Quiet Current', color: '#00b894' },
+  { id: 17, position: [-9.4, 2.2, 8], rotation: [0, Math.PI / 2, 0], title: 'Soft Horizon', color: '#0984e3' },
+  { id: 18, position: [9.4, 2.2, -8], rotation: [0, -Math.PI / 2, 0], title: 'Night Garden', color: '#6c5ce7' },
+  { id: 19, position: [9.4, 2.2, 8], rotation: [0, -Math.PI / 2, 0], title: 'Open Sky', color: '#81ecec' },
+  { id: 20, position: [19.4, 2.2, -14], rotation: [0, -Math.PI / 2, 0], title: 'Stone and Light', color: '#e17055' },
+  { id: 21, position: [19.4, 2.2, 14], rotation: [0, -Math.PI / 2, 0], title: 'After Rain', color: '#a29bfe' },
+  { id: 22, position: [29.4, 2.2, 0], rotation: [0, -Math.PI / 2, 0], title: 'Still Water', color: '#55efc4' },
+  { id: 23, position: [22, 2.2, -19.4], rotation: [0, 0, 0], title: 'First Light', color: '#fab1a0' },
+  { id: 24, position: [28, 2.2, -19.4], rotation: [0, 0, 0], title: 'Blue Hour', color: '#74b9ff' },
+  { id: 25, position: [22, 2.2, 19.4], rotation: [0, Math.PI, 0], title: 'Warm Stone', color: '#ffeaa7' },
+  { id: 26, position: [28, 2.2, 19.4], rotation: [0, Math.PI, 0], title: 'Deep Field', color: '#b2bec3' },
+  { id: 27, position: [0, 2.2, -19.4], rotation: [0, 0, 0], title: 'Northern Thread', color: '#fd79a8' },
+  { id: 28, position: [0, 2.2, 19.4], rotation: [0, Math.PI, 0], title: 'Southern Thread', color: '#00cec9' },
+]
+
+// Collision footprints for the visible wall boxes. Keeping these in the same
+// coordinate system as the meshes prevents the camera from entering walls or
+// exposing the unfinished rooms behind them.
+const PLAYER_RADIUS = 0.45
+const WALLS = [
+  { minX: -20.5, maxX: -19.5, minZ: -20.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
+  { minX: -10.5, maxX: -9.5, minZ: -20.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
+  { minX: 9.5, maxX: 10.5, minZ: -20.5, maxZ: -2.5, minY: 0, maxY: 4.5 },
+  { minX: 9.5, maxX: 10.5, minZ: 2.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
+  { minX: 19.5, maxX: 20.5, minZ: -20.5, maxZ: -2.5, minY: 0, maxY: 4.5 },
+  { minX: 19.5, maxX: 20.5, minZ: 2.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
+  // Solid end closures at the two corners of the passage (the side spaces stay open).
+  { minX: 9.5, maxX: 20.5, minZ: -20.5, maxZ: -19.5, minY: 0, maxY: 8.5 },
+  { minX: 9.5, maxX: 20.5, minZ: 19.5, maxZ: 20.5, minY: 0, maxY: 8.5 },
+  { minX: 29.5, maxX: 30.5, minZ: -20.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
+  { minX: -10.5, maxX: 10.5, minZ: -20.5, maxZ: -19.5, minY: 0, maxY: 4.5 },
+  { minX: -10.5, maxX: 10.5, minZ: 19.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
+  { minX: 19.5, maxX: 30.5, minZ: -20.5, maxZ: -19.5, minY: 0, maxY: 4.5 },
+  { minX: 19.5, maxX: 30.5, minZ: 19.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
+  // Left stair railing. The stair approach stays open from the front, but the
+  // player cannot pass through the visible side rail into the staircase edge.
+  { minX: 5.55, maxX: 6.05, minZ: 9.75, maxZ: 18.25, minY: 0, maxY: 5.1 },
+  // Second-floor partitions, including the closed wall above the stair side.
+  { minX: -10.5, maxX: -9.5, minZ: -20.5, maxZ: 20.5, minY: 4, maxY: 8.5 },
+  { minX: 9.5, maxX: 10.5, minZ: -20.5, maxZ: 20.5, minY: 4, maxY: 8.5 },
+  { minX: -10.5, maxX: 10.5, minZ: -20.5, maxZ: -19.5, minY: 4, maxY: 8.5 },
+  { minX: -10.5, maxX: 10.5, minZ: 19.5, maxZ: 20.5, minY: 4, maxY: 8.5 },
+]
+
+function collidesWithWall(x, z, eyeHeight) {
+  const feetY = eyeHeight - 1.65
+  const headY = eyeHeight + 0.15
+
+  return WALLS.some((wall) => {
+    if (feetY >= wall.maxY || headY <= wall.minY) return false
+    const closestX = THREE.MathUtils.clamp(x, wall.minX, wall.maxX)
+    const closestZ = THREE.MathUtils.clamp(z, wall.minZ, wall.maxZ)
+    const dx = x - closestX
+    const dz = z - closestZ
+    return dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS
+  })
+}
+
+function GalleryRoom({ onPositionChange }) {
+  const { camera } = useThree()
+  const moveForward = useRef(false)
+  const moveBackward = useRef(false)
+  const moveLeft = useRef(false)
+  const moveRight = useRef(false)
+  const lastPosition = useRef([0, 0, 0])
+  const isJumping = useRef(false)
+  const jumpVelocity = useRef(0)
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      switch (event.code) {
+        case 'KeyW': moveForward.current = true; break
+        case 'KeyS': moveBackward.current = true; break
+        case 'KeyA': moveLeft.current = true; break
+        case 'KeyD': moveRight.current = true; break
+        case 'Space': 
+          if (!isJumping.current) {
+            isJumping.current = true
+            jumpVelocity.current = 8
+          }
+          break
+      }
+    }
+
+    const handleKeyUp = (event) => {
+      switch (event.code) {
+        case 'KeyW': moveForward.current = false; break
+        case 'KeyS': moveBackward.current = false; break
+        case 'KeyA': moveLeft.current = false; break
+        case 'KeyD': moveRight.current = false; break
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('keyup', handleKeyUp)
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('keyup', handleKeyUp)
+    }
+  }, [])
+
+  useFrame((state, delta) => {
+    const speed = 5
+
+    // Get camera's forward and right vectors
+    const forward = new THREE.Vector3()
+    const right = new THREE.Vector3()
+    camera.getWorldDirection(forward)
+    forward.y = 0
+    forward.normalize()
+    right.crossVectors(forward, new THREE.Vector3(0, 1, 0))
+    
+    // Calculate movement direction based on camera orientation
+    const moveDir = new THREE.Vector3(0, 0, 0)
+    
+    if (moveForward.current) moveDir.add(forward)
+    if (moveBackward.current) moveDir.sub(forward)
+    if (moveLeft.current) moveDir.sub(right)
+    if (moveRight.current) moveDir.add(right)
+    
+    moveDir.normalize()
+    
+    // Apply movement with collision detection
+    const moveAmount = moveDir.multiplyScalar(speed * delta)
+    const newX = camera.position.x + moveAmount.x
+    const newZ = camera.position.z + moveAmount.z
+    
+    // Wall collision is resolved once below from the same AABBs used by the
+    // visible scene. Keeping one resolver avoids stale doorway checks creating
+    // invisible barriers in the middle of the passage.
+    
+    // Handle stairs and second floor height
+    // Staircase area (solid centered: x: 6 to 10, z: 9.5 to 19.5)
+    if (newX > 6 && newX < 10 && newZ > 9.5 && newZ < 19.5) {
+      // Calculate height based on stair position (11 steps, 0.4 height each, 0.7 depth each)
+      const stairProgress = (newZ - 9.5) / 8.5
+      const targetHeight = Math.min(stairProgress * 4.4, 4.4)
+      const stairGroundY = 1.8 + targetHeight
+      
+      // Apply jump physics on stairs
+      if (isJumping.current) {
+        jumpVelocity.current -= 20 * delta // Gravity
+        camera.position.y += jumpVelocity.current * delta
+        
+        // Check if landed on stairs
+        if (camera.position.y <= stairGroundY) {
+          camera.position.y = stairGroundY
+          isJumping.current = false
+          jumpVelocity.current = 0
+        }
+      } else {
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, stairGroundY, 0.1)
+      }
+    }
+    
+    // The former z=3..13 auxiliary hallway was duplicate geometry and blocked
+    // the real route, so it has no collision volume anymore.
+    // Second floor (full structure at y=4, check if player is high enough and NOT on staircase)
+    // Also prevent walking through floor opening above staircase
+    if (camera.position.y > 4 && !(newX > 6 && newX < 10 && newZ > 9.5 && newZ < 19.5)) {
+      // Apply jump physics on second floor
+      if (isJumping.current) {
+        jumpVelocity.current -= 20 * delta // Gravity
+        camera.position.y += jumpVelocity.current * delta
+        
+        // Check if landed on second floor
+        if (camera.position.y <= 5.8) {
+          camera.position.y = 5.8
+          isJumping.current = false
+          jumpVelocity.current = 0
+        }
+      } else {
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 5.8, 0.1)
+      }
+      
+      // Prevent walking through floor opening above staircase on second floor
+      if (newZ > 9.5 && newZ < 19.5 && newX > 6 && newX < 10) {
+        moveAmount.z = 0
+        moveAmount.x = 0
+      }
+      
+    }
+    // Ground floor (not on staircase and not on second floor)
+    if (camera.position.y <= 4 && !(newX > 6 && newX < 10 && newZ > 9.5 && newZ < 19.5)) {
+      // Apply jump physics
+      if (isJumping.current) {
+        jumpVelocity.current -= 20 * delta // Gravity
+        camera.position.y += jumpVelocity.current * delta
+        
+        // Check if landed
+        if (camera.position.y <= 1.8) {
+          camera.position.y = 1.8
+          isJumping.current = false
+          jumpVelocity.current = 0
+        }
+      } else {
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.8, 0.1)
+      }
+    }
+    
+    // Resolve the final movement against the same wall footprints used by the
+    // scene. Substeps prevent tunnelling through a wall at high frame times,
+    // while testing each axis separately keeps doorway corners navigable.
+    const totalX = moveAmount.x
+    const totalZ = moveAmount.z
+    const substeps = Math.max(1, Math.ceil(Math.max(Math.abs(totalX), Math.abs(totalZ)) / (PLAYER_RADIUS * 0.5)))
+    const stepX = totalX / substeps
+    const stepZ = totalZ / substeps
+    let resolvedX = camera.position.x
+    let resolvedZ = camera.position.z
+
+    for (let step = 0; step < substeps; step += 1) {
+      const candidateX = resolvedX + stepX
+      if (!collidesWithWall(candidateX, resolvedZ, camera.position.y)) resolvedX = candidateX
+
+      const candidateZ = resolvedZ + stepZ
+      if (!collidesWithWall(resolvedX, candidateZ, camera.position.y)) resolvedZ = candidateZ
+    }
+
+    camera.position.x = resolvedX
+    camera.position.z = resolvedZ
+
+    // Emit position change if moved significantly
+    const currentPosition = [camera.position.x, camera.position.y, camera.position.z]
+    const distance = Math.sqrt(
+      Math.pow(currentPosition[0] - lastPosition.current[0], 2) +
+      Math.pow(currentPosition[1] - lastPosition.current[1], 2) +
+      Math.pow(currentPosition[2] - lastPosition.current[2], 2)
+    )
+    
+    if (distance > 0.1 && onPositionChange) {
+      lastPosition.current = currentPosition
+      onPositionChange(currentPosition)
+    }
+  })
+
+  return (
+    <group>
+      {/* Floor - Light grey glossy for better visibility */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[5, 0, 0]} receiveShadow>
+        <planeGeometry args={[52, 40]} />
+        <meshStandardMaterial color="#4a4a4a" roughness={0.15} metalness={0.5} />
+      </mesh>
+
+      {/* Ceiling - Main white with precise opening above staircase only */}
+      {/* Staircase footprint: x=6 to 10, z=9.5 to 19.5 */}
+      {/* Left section (x: -20 to 6, z: -20 to 20) */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[-7, 4.5, 0]}>
+        <planeGeometry args={[26, 40]} />
+        <meshStandardMaterial color="#f5f5f5" roughness={0.8} />
+      </mesh>
+      {/* Middle section in front of stairs (x: 6 to 10, z: -20 to 9.5) */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[8, 4.5, -5.25]}>
+        <planeGeometry args={[4, 29.5]} />
+        <meshStandardMaterial color="#f5f5f5" roughness={0.8} />
+      </mesh>
+      {/* Middle section behind stairs (x: 6 to 10, z: 19.5 to 20) */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[8, 4.5, 19.75]}>
+        <planeGeometry args={[4, 0.5]} />
+        <meshStandardMaterial color="#f5f5f5" roughness={0.8} />
+      </mesh>
+      {/* Right section (x: 10 to 20, z: -20 to 20) */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[15, 4.5, 0]}>
+        <planeGeometry args={[10, 40]} />
+        <meshStandardMaterial color="#f5f5f5" roughness={0.8} />
+      </mesh>
+      {/* New gallery room section (x: 20 to 30, z: -20 to 20) */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[25, 4.5, 0]}>
+        <planeGeometry args={[10, 40]} />
+        <meshStandardMaterial color="#f5f5f5" roughness={0.8} />
+      </mesh>
+      
+      {/* Ceiling trim - full except above staircase */}
+      {/* Left section */}
+      <mesh position={[-7, 4.4, 0]}>
+        <boxGeometry args={[26, 0.1, 40]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+      </mesh>
+      {/* Middle section in front of stairs */}
+      <mesh position={[8, 4.4, -5.25]}>
+        <boxGeometry args={[4, 0.1, 29.5]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+      </mesh>
+      {/* Middle section behind stairs */}
+      <mesh position={[8, 4.4, 19.75]}>
+        <boxGeometry args={[4, 0.1, 0.5]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+      </mesh>
+      {/* New gallery room section */}
+      <mesh position={[25, 4.4, 0]}>
+        <boxGeometry args={[10, 0.1, 40]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+      </mesh>
+      
+      {/* Recessed ceiling lights throughout museum */}
+      {[
+        [0, 4.3, 0], [-10, 4.3, 0], [0, 4.3, -10], [0, 4.3, 10],
+        [-10, 4.3, -10], [10, 4.3, -10], [-10, 4.3, 10], [10, 4.3, 10],
+        [0, 4.3, -19], [0, 4.3, 19], [-19, 4.3, -10], [19, 4.3, 10]
+      ].map((pos, idx) => (
+        <group key={`ceiling-light-${idx}`}>
+          <mesh position={pos}>
+            <cylinderGeometry args={[0.3, 0.3, 0.1, 16]} />
+            <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.5} />
+          </mesh>
+        </group>
+      ))}
+
+
+      {/* Main Hall Walls */}
+      {/* Left Wall */}
+      <mesh position={[-10, 2.25, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[20, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Right Wall - with opening for hallway (z=-2.5 to 2.5) */}
+      {/* Upper section (z: 2.5 to 10) */}
+      <mesh position={[10, 2.25, 6.25]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[7.5, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Lower section (z: -10 to -2.5) */}
+      <mesh position={[10, 2.25, -6.25]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[7.5, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      
+      {/* North Room Walls */}
+      <mesh position={[-10, 2.25, -15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      <mesh position={[10, 2.25, -15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 2.25, -20]} receiveShadow>
+        <boxGeometry args={[20, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      
+      {/* South Room Walls */}
+      <mesh position={[-10, 2.25, 15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Solid right wall beside the stairs; the former door opening is closed. */}
+      <mesh position={[10, 2.25, 15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Matching wood trim on both faces of the closed stair-side wall. */}
+      {[9.5, 10.5].map((x) => (
+        <group key={`stair-wall-ground-trim-${x}`}>
+          <mesh position={[x, 0.15, 15]} rotation={[0, Math.PI / 2, 0]}>
+            <boxGeometry args={[10, 0.3, 0.1]} />
+            <meshStandardMaterial color="#8b7355" roughness={0.5} />
+          </mesh>
+          <mesh position={[x, 4.35, 15]} rotation={[0, Math.PI / 2, 0]}>
+            <boxGeometry args={[10, 0.2, 0.15]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 2.25, 20]} receiveShadow>
+        <boxGeometry args={[20, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+
+      {/* Second Floor - Full Structure */}
+      {/* Second Floor Floor with precise opening above staircase only */}
+      {/* Staircase footprint: x=6 to 10, z=9.5 to 19.5 */}
+      {/* Left section (x: -20 to 6, z: -20 to 20) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-7, 4, 0]} receiveShadow>
+        <planeGeometry args={[26, 40]} />
+        <meshStandardMaterial color="#4a4a4a" roughness={0.15} metalness={0.5} />
+      </mesh>
+      {/* Middle section in front of stairs (x: 6 to 10, z: -20 to 9.5) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[8, 4, -5.25]} receiveShadow>
+        <planeGeometry args={[4, 29.5]} />
+        <meshStandardMaterial color="#4a4a4a" roughness={0.15} metalness={0.5} />
+      </mesh>
+      {/* Middle section behind stairs (x: 6 to 10, z: 19.5 to 20) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[8, 4, 19.75]} receiveShadow>
+        <planeGeometry args={[4, 0.5]} />
+        <meshStandardMaterial color="#4a4a4a" roughness={0.15} metalness={0.5} />
+      </mesh>
+      {/* Right section (x: 10 to 20, z: -20 to 20) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[15, 4, 0]} receiveShadow>
+        <planeGeometry args={[10, 40]} />
+        <meshStandardMaterial color="#4a4a4a" roughness={0.15} metalness={0.5} />
+      </mesh>
+      
+      {/* Second Floor Ceiling - solid */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 8.5, 0]}>
+        <planeGeometry args={[40, 40]} />
+        <meshStandardMaterial color="#f5f5f5" roughness={0.8} />
+      </mesh>
+      
+      {/* Second Floor Ceiling trim */}
+      <mesh position={[0, 8.4, 0]}>
+        <boxGeometry args={[40, 0.1, 40]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+      </mesh>
+      
+      {/* Second Floor Recessed ceiling lights */}
+      {[
+        [0, 8.3, 0], [-10, 8.3, 0], [10, 8.3, 0], [0, 8.3, -10], [0, 8.3, 10],
+        [-10, 8.3, -10], [10, 8.3, -10], [-10, 8.3, 10], [10, 8.3, 10],
+        [0, 8.3, -19], [0, 8.3, 19], [-19, 8.3, -10], [19, 8.3, 10]
+      ].map((pos, idx) => (
+        <group key={`ceiling-light-2f-${idx}`}>
+          <mesh position={pos}>
+            <cylinderGeometry args={[0.3, 0.3, 0.1, 16]} />
+            <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.5} />
+          </mesh>
+        </group>
+      ))}
+      
+      {/* Second Floor Main Hall Walls */}
+      {/* Left Wall */}
+      <mesh position={[-10, 6.25, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[20, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Right Wall - solid */}
+      <mesh position={[10, 6.25, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[20, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      
+      {/* Second Floor North Room Walls */}
+      <mesh position={[-10, 6.25, -15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      <mesh position={[10, 6.25, -15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 6.25, -20]} receiveShadow>
+        <boxGeometry args={[20, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      
+      {/* Second Floor South Room Walls */}
+      <mesh position={[-10, 6.25, 15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Right wall - solid */}
+      <mesh position={[10, 6.25, 15]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Continue the wood trim across the upper wall section. */}
+      {[9.5, 10.5].map((x) => (
+        <group key={`stair-wall-upper-trim-${x}`}>
+          <mesh position={[x, 4.15, 15]} rotation={[0, Math.PI / 2, 0]}>
+            <boxGeometry args={[10, 0.3, 0.1]} />
+            <meshStandardMaterial color="#8b7355" roughness={0.5} />
+          </mesh>
+          <mesh position={[x, 8.35, 15]} rotation={[0, Math.PI / 2, 0]}>
+            <boxGeometry args={[10, 0.2, 0.15]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 6.25, 20]} receiveShadow>
+        <boxGeometry args={[20, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      
+      {/* Second Floor Baseboards */}
+      <mesh position={[-9.5, 4.15, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[20, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[9.5, 4.15, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[20, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      {/* Baseboards - Second Floor North Room */}
+      <mesh position={[-5, 4.15, -19.5]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[5, 4.15, -19.5]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[-15, 4.15, -15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[15, 4.15, -15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      {/* Baseboards - Second Floor South Room */}
+      <mesh position={[-5, 4.15, 19.5]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[5, 4.15, 19.5]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[-15, 4.15, 15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      
+      {/* Second Floor Crown Molding */}
+      <mesh position={[-9.5, 8.35, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[20, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[9.5, 8.35, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[20, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      {/* Crown Molding - Second Floor North Room */}
+      <mesh position={[-5, 8.35, -19.5]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[5, 8.35, -19.5]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[-15, 8.35, -15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[15, 8.35, -15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      {/* Crown Molding - Second Floor South Room */}
+      <mesh position={[-5, 8.35, 19.5]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[5, 8.35, 19.5]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[-15, 8.35, 15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+
+      {/* Staircase in Main Hall leading to Second Floor */}
+      <group position={[8, 0, 9.5]}>
+        {/* Stair landing platform - solid */}
+        <mesh position={[0, 0.1, 0]} receiveShadow>
+          <boxGeometry args={[4, 0.25, 2.5]} />
+          <meshStandardMaterial color="#6b5344" roughness={0.4} metalness={0.3} />
+        </mesh>
+        {/* Stair steps - solid centered staircase */}
+        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
+          <group key={`step-${i}`}>
+            {/* Step tread */}
+            <mesh position={[0, 0.25 + i * 0.4, 1.2 + i * 0.7]} receiveShadow>
+              <boxGeometry args={[4, 0.12, 0.8]} />
+              <meshStandardMaterial color="#7a6355" roughness={0.3} metalness={0.4} />
+            </mesh>
+            {/* Step riser */}
+            <mesh position={[0, 0.05 + i * 0.4, 0.8 + i * 0.7]} receiveShadow>
+              <boxGeometry args={[4, 0.4, 0.05]} />
+              <meshStandardMaterial color="#5a4334" roughness={0.5} metalness={0.3} />
+            </mesh>
+          </group>
+        ))}
+        {/* Top landing platform on second floor - solid */}
+        <mesh position={[0, 4.65, 8.7]} receiveShadow>
+          <boxGeometry args={[4, 0.25, 2.5]} />
+          <meshStandardMaterial color="#6b5344" roughness={0.4} metalness={0.3} />
+        </mesh>
+        {/* The staircase remains open for viewing and walking. Its former
+            rail meshes projected into the gallery as hanging brown beams;
+            the invisible side collision footprint above still protects the
+            stair edge. */}
+      </group>
+      
+      {/* Outer boundary walls */}
+      <mesh position={[-20, 2.25, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[40, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Right outer wall with hallway opening (z=-2.5 to 2.5, 5 units wide) */}
+      {/* Upper section (z: 2.5 to 20) */}
+      <mesh position={[20, 2.25, 11.25]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[17.5, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Lower section (z: -20 to -2.5) */}
+      <mesh position={[20, 2.25, -11.25]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[17.5, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+
+      {/* End walls close the unfinished openings at the two corners of the
+          passage. The full x=10..20 side space remains open for visitors. */}
+      <mesh position={[15, 4.25, -20]} receiveShadow>
+        <boxGeometry args={[10, 8.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      <mesh position={[15, 4.25, 20]} receiveShadow>
+        <boxGeometry args={[10, 8.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+
+      {/* New Gallery Room - Extended Hallway */}
+      {/* Right wall */}
+      <mesh position={[30, 2.25, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <boxGeometry args={[40, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Back wall */}
+      <mesh position={[25, 2.25, -20]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* Front wall */}
+      <mesh position={[25, 2.25, 20]} receiveShadow>
+        <boxGeometry args={[10, 4.5, 1]} />
+        <meshStandardMaterial color="#e8e8e8" roughness={0.7} />
+      </mesh>
+      {/* The central passage stays visually clear; its wall baseboards are
+          intentionally omitted so no lower trim projects into the walkway. */}
+      <mesh position={[30, 0.15, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[40, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[25, 0.15, -20]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[25, 0.15, 20]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      {/* Matching upper corridor trims are also omitted, leaving the wall
+          faces continuous through the center of the passage. */}
+      <mesh position={[30, 4.35, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[40, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[25, 4.35, -20]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[25, 4.35, 20]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      {/* Ceiling lights */}
+      {[0, -10, 10].map((z) => (
+        <group key={`new-room-light-${z}`}>
+          <mesh position={[25, 4.3, z]}>
+            <cylinderGeometry args={[0.3, 0.3, 0.1, 16]} />
+            <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {/* Corridor ceiling lights */}
+      {[0, -10, 10].map((z) => (
+        <group key={`corridor-light-${z}`}>
+          <mesh position={[15, 4.3, z]}>
+            <cylinderGeometry args={[0.3, 0.3, 0.1, 16]} />
+            <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.5} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Baseboards - Main Hall */}
+      <mesh position={[-9.5, 0.15, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[20, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      {/* Right wall baseboards with opening (z=-2.5 to 2.5) */}
+      <mesh position={[9.5, 0.15, -6.25]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[7.5, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[9.5, 0.15, 6.25]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[7.5, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      {/* Baseboards - North Room */}
+      <mesh position={[-5, 0.15, -19.5]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[5, 0.15, -19.5]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[-15, 0.15, -15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[15, 0.15, -15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      {/* Baseboards - South Room */}
+      <mesh position={[-5, 0.15, 19.5]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[5, 0.15, 19.5]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      <mesh position={[-15, 0.15, 15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.3, 0.1]} />
+        <meshStandardMaterial color="#8b7355" roughness={0.5} />
+      </mesh>
+      {/* The old South Room trim was positioned at x=15, free-standing in
+          the passage. The visible wall is at x=10, so those two strips were
+          removed instead of leaving brown bars across the walkway. */}
+
+      {/* Crown Molding - Main Hall */}
+      <mesh position={[-9.5, 4.35, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[20, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      {/* Right wall crown molding with opening (z=-2.5 to 2.5) */}
+      <mesh position={[9.5, 4.35, -6.25]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[7.5, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[9.5, 4.35, 6.25]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[7.5, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      {/* Crown Molding - North Room */}
+      <mesh position={[-5, 4.35, -19.5]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[5, 4.35, -19.5]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[-15, 4.35, -15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[15, 4.35, -15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      {/* Crown Molding - South Room */}
+      <mesh position={[-5, 4.35, 19.5]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[5, 4.35, 19.5]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      <mesh position={[-15, 4.35, 15]} rotation={[0, Math.PI / 2, 0]}>
+        <boxGeometry args={[10, 0.2, 0.15]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+      </mesh>
+      {/* Stair-side wall crown trim is defined with the matching upper wall trim above. */}
+
+      {/* Wall Sconces - Main Hall Left Wall */}
+      {[-4, 0, 4].map((z) => (
+        <group key={`sconce-left-${z}`}>
+          <mesh position={[-9.4, 2.5, z]}>
+            <boxGeometry args={[0.1, 0.4, 0.3]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+          </mesh>
+          <mesh position={[-9.35, 2.5, z]}>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+      ))}
+      
+      {/* Wall Sconces - Main Hall Right Wall */}
+      {/* Removed center light at z=0 because it blocks the passage */}
+      {[-4, 4].map((z) => (
+        <group key={`sconce-right-${z}`}>
+          <mesh position={[9.4, 2.5, z]}>
+            <boxGeometry args={[0.1, 0.4, 0.3]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+          </mesh>
+          <mesh position={[9.35, 2.5, z]}>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+      ))}
+      
+      {/* Wall Sconces - North Room */}
+      {[-14, -6].map((x) => (
+        <group key={`sconce-north-${x}`}>
+          <mesh position={[x, 2.5, -19.4]}>
+            <boxGeometry args={[0.3, 0.4, 0.1]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+          </mesh>
+          <mesh position={[x, 2.5, -19.35]}>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+      ))}
+      
+      {/* Wall Sconces - South Room */}
+      {[-14, -6].map((x) => (
+        <group key={`sconce-south-${x}`}>
+          <mesh position={[x, 2.5, 19.4]}>
+            <boxGeometry args={[0.3, 0.4, 0.1]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+          </mesh>
+          <mesh position={[x, 2.5, 19.35]}>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Small lights in the gaps between the new and existing frames. */}
+      {[-6.5, 6.5].map((z) => (
+        <group key={`sconce-main-left-gap-${z}`}>
+          <mesh position={[-9.4, 2.5, z]}>
+            <boxGeometry args={[0.1, 0.4, 0.3]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+          </mesh>
+          <mesh position={[-9.35, 2.5, z]}>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+      ))}
+      {[-6.5, 6.5].map((z) => (
+        <group key={`sconce-main-right-gap-${z}`}>
+          <mesh position={[9.4, 2.5, z]}>
+            <boxGeometry args={[0.1, 0.4, 0.3]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+          </mesh>
+          <mesh position={[9.35, 2.5, z]}>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+      ))}
+      {[-10, 10].map((z) => (
+        <group key={`sconce-passage-gap-${z}`}>
+          <mesh position={[19.4, 2.5, z]}>
+            <boxGeometry args={[0.1, 0.4, 0.3]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+          </mesh>
+          <mesh position={[19.35, 2.5, z]}>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+      ))}
+      {[-5, 5].map((z) => (
+        <group key={`sconce-new-room-gap-${z}`}>
+          <mesh position={[29.4, 2.5, z]}>
+            <boxGeometry args={[0.1, 0.4, 0.3]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+          </mesh>
+          <mesh position={[29.35, 2.5, z]}>
+            <sphereGeometry args={[0.15, 16, 16]} />
+            <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+          </mesh>
+        </group>
+      ))}
+      {[-19.4, 19.4].map((z) => (
+        <group key={`sconce-new-room-end-gap-${z}`}>
+          {[23.5, 26.5].map((x) => (
+            <group key={`sconce-new-room-end-gap-${z}-${x}`}>
+              <mesh position={[x, 2.5, z]}>
+                <boxGeometry args={[0.3, 0.4, 0.1]} />
+                <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.6} />
+              </mesh>
+              <mesh position={[x, 2.5, z + (z < 0 ? 0.05 : -0.05)]}>
+                <sphereGeometry args={[0.15, 16, 16]} />
+                <meshStandardMaterial color="#fff5e6" emissive="#fff5e6" emissiveIntensity={0.3} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      ))}
+
+      {/* A small set of real lights fills the frame gaps without exceeding the
+          WebGL light budget. The remaining sconces stay visibly emissive. */}
+      {[
+        [-9.2, 2.5, -6.5],
+        [9.2, 2.5, 6.5],
+        [19.2, 2.5, -10],
+        [29.2, 2.5, 5],
+        [23.5, 2.5, -19.2],
+        [26.5, 2.5, 19.2],
+      ].map((position, index) => (
+        <pointLight
+          key={`gap-light-${index}`}
+          position={position}
+          intensity={0.35}
+          distance={6}
+          color="#fff5e6"
+        />
+      ))}
+      
+      {/* Pillars at corridor openings */}
+      {[-4.5, 4.5].map((x) => (
+        <group key={`pillar-north-${x}`}>
+          <mesh position={[x, 2, -10]}>
+            <cylinderGeometry args={[0.25, 0.3, 4, 16]} />
+            <meshStandardMaterial color="#f5f5f5" roughness={0.6} />
+          </mesh>
+          <mesh position={[x, 4.3, -10]}>
+            <cylinderGeometry args={[0.35, 0.25, 0.25, 16]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+          </mesh>
+          <mesh position={[x, -0.1, -10]}>
+            <cylinderGeometry args={[0.35, 0.25, 0.25, 16]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {[-4.5, 4.5].map((x) => (
+        <group key={`pillar-south-${x}`}>
+          <mesh position={[x, 2, 10]}>
+            <cylinderGeometry args={[0.25, 0.3, 4, 16]} />
+            <meshStandardMaterial color="#f5f5f5" roughness={0.6} />
+          </mesh>
+          <mesh position={[x, 4.3, 10]}>
+            <cylinderGeometry args={[0.35, 0.25, 0.25, 16]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+          </mesh>
+          <mesh position={[x, -0.1, 10]}>
+            <cylinderGeometry args={[0.35, 0.25, 0.25, 16]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.5} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Artworks with enhanced frames and spotlights */}
+      {artworks.map((artwork) => (
+        <group key={artwork.id} position={artwork.position} rotation={artwork.rotation}>
+          {/* A few original artworks keep a soft highlight. The new pieces
+              use ambient and gap lighting so the scene stays within the
+              browser's WebGL light budget. */}
+          {artwork.id <= 15 && artwork.id % 3 === 0 && (
+            <spotLight
+              position={[0, 3, 2]}
+              angle={0.3}
+              penumbra={0.5}
+              intensity={1.3}
+              color="#ffffff"
+              castShadow={false}
+              target-position={[0, 0, 0]}
+            />
+          )}
+          
+          {/* Outer ornate frame */}
+          <mesh position={[0, 0, -0.15]}>
+            <boxGeometry args={[2.4, 2.4, 0.15]} />
+            <meshStandardMaterial color="#2a1810" roughness={0.4} metalness={0.3} />
+          </mesh>
+          {/* Inner gold trim */}
+          <mesh position={[0, 0, -0.08]}>
+            <boxGeometry args={[2.3, 2.3, 0.05]} />
+            <meshStandardMaterial color="#d4af37" roughness={0.3} metalness={0.7} />
+          </mesh>
+          {/* Canvas with shadow */}
+          <mesh position={[0, 0, -0.05]}>
+            <planeGeometry args={[2, 2]} />
+            <meshStandardMaterial color={artwork.color} roughness={0.8} />
+          </mesh>
+          {/* Glass effect */}
+          <mesh position={[0, 0, 0.02]}>
+            <planeGeometry args={[2, 2]} />
+            <meshStandardMaterial 
+              color="#ffffff" 
+              transparent={true} 
+              opacity={0.1} 
+              roughness={0} 
+              metalness={0.9}
+            />
+          </mesh>
+          {/* Title plate with brass look */}
+          <mesh position={[0, -1.4, 0.1]}>
+            <boxGeometry args={[1.8, 0.25, 0.08]} />
+            <meshStandardMaterial color="#b8860b" roughness={0.3} metalness={0.6} />
+          </mesh>
+          {/* Wall shadow behind artwork */}
+          <mesh position={[0, 0, -0.2]}>
+            <planeGeometry args={[2.5, 2.5]} />
+            <meshStandardMaterial color="#000000" transparent opacity={0.3} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+export default GalleryRoom
