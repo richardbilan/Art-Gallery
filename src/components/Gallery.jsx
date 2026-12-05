@@ -93,42 +93,58 @@ function Gallery({ user, onLogout }) {
   }, [])
 
   useEffect(() => {
-    socket.emit('join', user)
-
-    socket.on('players', (playersData) => {
+    const joinGallery = () => {
+      socket.emit('join', user)
+    }
+    const handlePlayers = (playersData) => {
       setPlayers(playersData)
-    })
-
-    socket.on('playerJoined', (player) => {
+    }
+    const handlePlayerJoined = (player) => {
       setPlayers(prev => ({ ...prev, [player.id]: player }))
-    })
-
-    socket.on('playerMoved', ({ id, position, rotationY, isMoving, isJumping }) => {
+    }
+    const handlePlayerMoved = ({ id, position, rotationY, isMoving, isJumping }) => {
       setPlayers(prev => ({
         ...prev,
         [id]: prev[id]
           ? { ...prev[id], position, rotationY, isMoving, isJumping }
           : prev[id]
       }))
-    })
-
-    socket.on('playerLeft', (playerId) => {
+    }
+    const handlePlayerLeft = (playerId) => {
       setPlayers(prev => {
         const newPlayers = { ...prev }
         delete newPlayers[playerId]
         return newPlayers
       })
-    })
-
-    socket.on('chatMessage', ({ playerId, message, playerName }) => {
+    }
+    const handleChatMessage = ({ playerId, message, playerName }) => {
       setChatMessages(prev => [...prev, { playerId, message, playerName, timestamp: Date.now() }])
       setTimeout(() => {
         setChatMessages(prev => prev.filter(msg => Date.now() - msg.timestamp < 5000))
       }, 5000)
-    })
+    }
+
+    socket.on('connect', joinGallery)
+    socket.on('players', handlePlayers)
+    socket.on('playerJoined', handlePlayerJoined)
+    socket.on('playerMoved', handlePlayerMoved)
+    socket.on('playerLeft', handlePlayerLeft)
+    socket.on('chatMessage', handleChatMessage)
+
+    if (socket.connected) {
+      joinGallery()
+    } else {
+      socket.connect()
+    }
 
     return () => {
       socket.emit('leave')
+      socket.off('connect', joinGallery)
+      socket.off('players', handlePlayers)
+      socket.off('playerJoined', handlePlayerJoined)
+      socket.off('playerMoved', handlePlayerMoved)
+      socket.off('playerLeft', handlePlayerLeft)
+      socket.off('chatMessage', handleChatMessage)
       socket.disconnect()
     }
   }, [user])
