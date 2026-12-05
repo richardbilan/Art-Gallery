@@ -23,9 +23,10 @@ const WALLS = [
   { minX: -10.5, maxX: 10.5, minZ: 19.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
   { minX: 19.5, maxX: 30.5, minZ: -20.5, maxZ: -19.5, minY: 0, maxY: 4.5 },
   { minX: 19.5, maxX: 30.5, minZ: 19.5, maxZ: 20.5, minY: 0, maxY: 4.5 },
-  // Left stair railing. The stair approach stays open from the front, but the
-  // player cannot pass through the visible side rail into the staircase edge.
-  { minX: 5.55, maxX: 6.05, minZ: 9.75, maxZ: 18.25, minY: 0, maxY: 5.1 },
+  // The staircase has no visible side railing, so do not add an invisible
+  // collision strip here. Keeping that hidden footprint trapped players on
+  // the edge of a step; stair height handling below still keeps movement on
+  // the actual treads and landings.
   // Second-floor partitions, including the closed wall above the stair side.
   { minX: -10.5, maxX: -9.5, minZ: -20.5, maxZ: 20.5, minY: 4, maxY: 8.5 },
   { minX: 9.5, maxX: 10.5, minZ: -20.5, maxZ: 20.5, minY: 4, maxY: 8.5 },
