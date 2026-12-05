@@ -68,6 +68,37 @@ function Login({ onLogin }) {
             Enter Gallery
           </button>
         </form>
+
+        <section className="control-guide" aria-labelledby="control-guide-title">
+          <h2 id="control-guide-title">How to explore</h2>
+          <div className="control-guide-grid">
+            <div className="control-guide-card">
+              <h3>Laptop / Desktop</h3>
+              <ul>
+                <li><kbd>W A S D</kbd> or arrow keys <span>Move</span></li>
+                <li><kbd>Space</kbd> <span>Jump</span></li>
+                <li><span>Click or double-click the gallery, then move the mouse</span> <span>Look around</span></li>
+                <li><kbd>Esc</kbd> <span>Unlock the cursor</span></li>
+              </ul>
+            </div>
+
+            <div className="control-guide-card">
+              <h3>Phone / Tablet</h3>
+              <ul>
+                <li><span>Virtual joystick</span> <span>Move</span></li>
+                <li><span>Jump button</span> <span>Jump</span></li>
+                <li><span>Drag the open viewing area</span> <span>Look around</span></li>
+                <li><span>Tap an artwork</span> <span>View details</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="control-guide-tips">
+            <span><kbd>R</kbd> View a nearby artwork</span>
+            <span><kbd>Enter</kbd> Send chat</span>
+            <span><strong>3rd Person</strong> Toggle the avatar view</span>
+          </div>
+        </section>
       </div>
     </div>
   )
