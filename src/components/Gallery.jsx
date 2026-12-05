@@ -11,7 +11,9 @@ import ArtworkInfoPanel from './ArtworkInfoPanel'
 import { artworks } from '../data/artworks'
 import './Gallery.css'
 
-const socket = io('http://localhost:3001')
+// Use the deployed Socket.IO endpoint in production while keeping the local
+// development server as the fallback.
+const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:3001')
 
 const detectTouchDevice = () => {
   if (typeof window === 'undefined') return false
