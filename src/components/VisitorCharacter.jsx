@@ -22,6 +22,43 @@ const AVATAR_STYLES = {
   },
 }
 
+function wrapChatMessage(message, maxChars = 24, maxLines = 5) {
+  const words = String(message ?? '').trim().split(/\s+/).filter(Boolean)
+  const lines = []
+  let currentLine = ''
+
+  const pushLine = (line) => {
+    if (line) lines.push(line)
+  }
+
+  words.forEach((word) => {
+    let remaining = word
+    while (remaining.length > maxChars) {
+      if (currentLine) {
+        pushLine(currentLine)
+        currentLine = ''
+      }
+      pushLine(remaining.slice(0, maxChars))
+      remaining = remaining.slice(maxChars)
+    }
+
+    const candidate = currentLine ? `${currentLine} ${remaining}` : remaining
+    if (candidate.length > maxChars) {
+      pushLine(currentLine)
+      currentLine = remaining
+    } else {
+      currentLine = candidate
+    }
+  })
+
+  pushLine(currentLine)
+  if (lines.length > maxLines) {
+    lines.length = maxLines
+    lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, maxChars - 1)}…`
+  }
+  return lines.join('\n')
+}
+
 function dampAngle(current, target, smoothing, delta) {
   const difference = THREE.MathUtils.euclideanModulo(target - current + Math.PI, Math.PI * 2) - Math.PI
   return current + difference * (1 - Math.exp(-smoothing * delta))
@@ -38,6 +75,10 @@ function VisitorCharacter({ player, chatMessage, isLocal = false }) {
   const animationTime = useRef(Math.random() * Math.PI * 2)
 
   const style = AVATAR_STYLES[player?.avatarType] ?? AVATAR_STYLES.male
+  const wrappedChatMessage = chatMessage ? wrapChatMessage(chatMessage.message) : ''
+  const chatLineCount = wrappedChatMessage ? wrappedChatMessage.split('\n').length : 1
+  const chatBubbleHeight = Math.max(0.3, chatLineCount * 0.16 + 0.16)
+  const chatBubbleBottom = 2.34
 
   useFrame((_, delta) => {
     if (!groupRef.current) return
@@ -161,8 +202,8 @@ function VisitorCharacter({ player, chatMessage, isLocal = false }) {
       </Billboard>
 
       {chatMessage && (
-        <Billboard position={[0, 2.52, 0]} follow>
-          <RoundedBox args={[0.9, 0.3, 0.04]} radius={0.055} smoothness={4} position={[0, 0, -0.02]}>
+        <Billboard position={[0, chatBubbleBottom + chatBubbleHeight / 2, 0]} follow>
+          <RoundedBox args={[1.8, chatBubbleHeight, 0.04]} radius={0.055} smoothness={4} position={[0, 0, -0.02]}>
             <meshBasicMaterial color="white" transparent opacity={0.94} side={THREE.DoubleSide} />
           </RoundedBox>
           <Text
@@ -171,9 +212,11 @@ function VisitorCharacter({ player, chatMessage, isLocal = false }) {
             color="black"
             anchorX="center"
             anchorY="middle"
-            maxWidth={0.78}
+            maxWidth={1.58}
+            lineHeight={0.16}
+            textAlign="center"
           >
-            {chatMessage.message}
+            {wrappedChatMessage}
           </Text>
         </Billboard>
       )}

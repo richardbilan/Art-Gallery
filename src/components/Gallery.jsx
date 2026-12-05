@@ -136,10 +136,6 @@ function Gallery({ user, onLogout }) {
   const handleSendMessage = (message) => {
     if (message.trim()) {
       socket.emit('chatMessage', message)
-      setChatMessages(prev => [...prev, { playerId: user.id, message, playerName: user.displayName, timestamp: Date.now() }])
-      setTimeout(() => {
-        setChatMessages(prev => prev.filter(msg => Date.now() - msg.timestamp < 5000))
-      }, 5000)
     }
   }
 
