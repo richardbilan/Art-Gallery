@@ -122,6 +122,7 @@ const WALL_DECORATIONS = [
 
 const ARTWORK_INTERACTION_DISTANCE = 4.5
 const ARTWORK_FACING_DOT = 0.62
+const WALKABLE_HEIGHT_SMOOTHING = 32
 
 // Eye height for the actual stair meshes. The player position stores eye
 // height, while the visible avatar is placed 1.8 units below it.
@@ -491,9 +492,14 @@ function GalleryRoom({
           jumpVelocity.current = 0
         }
       } else {
-        // Snap to each tread so the avatar does not sink into the steps while
-        // walking upward or downward.
-        playerPosition.y = stairGroundY
+        // Settle quickly onto each tread instead of snapping by a full step;
+        // this removes the visible bounce while keeping the avatar supported.
+        playerPosition.y = THREE.MathUtils.damp(
+          playerPosition.y,
+          stairGroundY,
+          WALKABLE_HEIGHT_SMOOTHING,
+          delta
+        )
       }
     }
     
@@ -514,7 +520,12 @@ function GalleryRoom({
           jumpVelocity.current = 0
         }
       } else {
-        playerPosition.y = 5.8
+        playerPosition.y = THREE.MathUtils.damp(
+          playerPosition.y,
+          5.8,
+          WALKABLE_HEIGHT_SMOOTHING,
+          delta
+        )
       }
       
       // Prevent walking through floor opening above staircase on second floor
@@ -538,7 +549,12 @@ function GalleryRoom({
           jumpVelocity.current = 0
         }
       } else {
-        playerPosition.y = 1.8
+        playerPosition.y = THREE.MathUtils.damp(
+          playerPosition.y,
+          1.8,
+          WALKABLE_HEIGHT_SMOOTHING,
+          delta
+        )
       }
     }
     
