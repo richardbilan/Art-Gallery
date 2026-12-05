@@ -159,6 +159,7 @@ function GalleryRoom({
   const controlsPausedRef = useRef(controlsPaused)
   const interactionRaycaster = useRef(new THREE.Raycaster())
   const interactionVectors = useRef({
+    interactionOrigin: new THREE.Vector3(),
     artworkPosition: new THREE.Vector3(),
     toArtwork: new THREE.Vector3(),
     artworkNormal: new THREE.Vector3(),
@@ -183,6 +184,7 @@ function GalleryRoom({
     if (!artworkGroup) return false
 
     const {
+      interactionOrigin,
       artworkPosition,
       toArtwork,
       artworkNormal,
@@ -191,8 +193,14 @@ function GalleryRoom({
       artworkQuaternion,
     } = interactionVectors.current
 
+    if (thirdPersonRef.current && playerPositionRef.current) {
+      interactionOrigin.copy(playerPositionRef.current)
+    } else {
+      interactionOrigin.copy(camera.position)
+    }
+
     artworkGroup.getWorldPosition(artworkPosition)
-    toArtwork.subVectors(artworkPosition, camera.position)
+    toArtwork.subVectors(artworkPosition, interactionOrigin)
     const distance = toArtwork.length()
     if (distance > ARTWORK_INTERACTION_DISTANCE || distance < 0.01) return false
 
@@ -201,13 +209,22 @@ function GalleryRoom({
     if (cameraForward.dot(toArtwork) < ARTWORK_FACING_DOT) return false
 
     artworkNormal.set(0, 0, 1).applyQuaternion(artworkGroup.getWorldQuaternion(artworkQuaternion)).normalize()
-    toCamera.subVectors(camera.position, artworkPosition).normalize()
+    toCamera.subVectors(interactionOrigin, artworkPosition).normalize()
     if (artworkNormal.dot(toCamera) < ARTWORK_FACING_DOT) return false
 
     const raycaster = interactionRaycaster.current
-    raycaster.set(camera.position, toArtwork)
+    raycaster.set(interactionOrigin, toArtwork)
     raycaster.far = distance + 0.15
-    const firstHit = raycaster.intersectObjects(scene.children, true)[0]
+    const firstHit = raycaster
+      .intersectObjects(scene.children, true)
+      .find((hit) => {
+        let node = hit.object
+        while (node) {
+          if (node.name === 'local-visitor-character' || node.name.startsWith('visitor-')) return false
+          node = node.parent
+        }
+        return true
+      })
     if (!firstHit) return false
 
     let hitNode = firstHit.object
@@ -219,13 +236,16 @@ function GalleryRoom({
   }
 
   const findNearestArtwork = () => {
+    const interactionOrigin = thirdPersonRef.current && playerPositionRef.current
+      ? playerPositionRef.current
+      : camera.position
     const candidates = artworks
       .filter((artwork) => isArtworkInteractable(artwork))
       .sort((first, second) => {
         const firstGroup = artworkRefs.current.get(first.id)
         const secondGroup = artworkRefs.current.get(second.id)
-        const firstDistance = firstGroup?.position.distanceTo(camera.position) ?? Infinity
-        const secondDistance = secondGroup?.position.distanceTo(camera.position) ?? Infinity
+        const firstDistance = firstGroup?.position.distanceTo(interactionOrigin) ?? Infinity
+        const secondDistance = secondGroup?.position.distanceTo(interactionOrigin) ?? Infinity
         return firstDistance - secondDistance
       })
     return candidates[0] ?? null
@@ -242,7 +262,16 @@ function GalleryRoom({
     const raycaster = interactionRaycaster.current
     raycaster.setFromCamera(pointer, camera)
     raycaster.far = Infinity
-    const firstHit = raycaster.intersectObjects(scene.children, true)[0]
+    const firstHit = raycaster
+      .intersectObjects(scene.children, true)
+      .find((hit) => {
+        let node = hit.object
+        while (node) {
+          if (node.name === 'local-visitor-character' || node.name.startsWith('visitor-')) return false
+          node = node.parent
+        }
+        return true
+      })
     if (!firstHit) return null
 
     let hitNode = firstHit.object
