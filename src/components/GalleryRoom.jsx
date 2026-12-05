@@ -137,12 +137,17 @@ function GalleryRoom({
   controlsPaused = false,
   onArtworkCandidate,
   onArtworkSelect,
+  onReady,
 }) {
   const { camera, scene, gl } = useThree()
   const artworkTextures = useLoader(THREE.TextureLoader, artworks.map((artwork) => artwork.image))
   artworkTextures.forEach((texture) => {
     texture.colorSpace = THREE.SRGBColorSpace
   })
+
+  useEffect(() => {
+    onReady?.()
+  }, [onReady])
   const moveForward = useRef(false)
   const moveBackward = useRef(false)
   const moveLeft = useRef(false)

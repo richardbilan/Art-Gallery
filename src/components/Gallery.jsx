@@ -38,6 +38,7 @@ function Gallery({ user, onLogout }) {
   })
   const [isTouchDevice, setIsTouchDevice] = useState(detectTouchDevice)
   const [thirdPerson, setThirdPerson] = useState(false)
+  const [sceneReady, setSceneReady] = useState(false)
   const [nearbyArtworkId, setNearbyArtworkId] = useState(null)
   const [selectedArtworkId, setSelectedArtworkId] = useState(null)
   const inputRef = useRef({
@@ -62,6 +63,10 @@ function Gallery({ user, onLogout }) {
 
   const closeArtworkPanel = useCallback(() => {
     setSelectedArtworkId(null)
+  }, [])
+
+  const handleSceneReady = useCallback(() => {
+    setSceneReady(true)
   }, [])
 
   const selectedArtwork = artworks.find((artwork) => artwork.id === selectedArtworkId) ?? null
@@ -220,6 +225,7 @@ function Gallery({ user, onLogout }) {
           controlsPaused={Boolean(selectedArtwork)}
           onArtworkCandidate={handleArtworkCandidate}
           onArtworkSelect={handleArtworkSelect}
+          onReady={handleSceneReady}
         />
 
         {thirdPerson && (
@@ -260,6 +266,16 @@ function Gallery({ user, onLogout }) {
       <ChatUI messages={chatMessages} onSendMessage={handleSendMessage} mobile={isTouchDevice} />
 
       <ArtworkInfoPanel artwork={selectedArtwork} onClose={closeArtworkPanel} />
+
+      {!sceneReady && (
+        <div className="gallery-loading-screen" role="status" aria-live="polite">
+          <div className="gallery-loading-card">
+            <div className="gallery-loading-spinner" aria-hidden="true" />
+            <div className="gallery-loading-title">Opening Gallery</div>
+            <div className="gallery-loading-subtitle">Preparing the artwork and exhibition rooms...</div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
