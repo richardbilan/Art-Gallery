@@ -133,6 +133,7 @@ function GalleryRoom({
   onPositionChange,
   inputRef,
   touchEnabled = false,
+  thirdPerson = false,
   controlsPaused = false,
   onArtworkCandidate,
   onArtworkSelect,
@@ -147,6 +148,10 @@ function GalleryRoom({
   const moveLeft = useRef(false)
   const moveRight = useRef(false)
   const lastPosition = useRef([0, 0, 0])
+  const playerPositionRef = useRef(null)
+  const thirdPersonRef = useRef(thirdPerson)
+  const lastCharacterState = useRef({ isMoving: false, isJumping: false, rotationY: 0 })
+  const characterRotation = useRef(0)
   const isJumping = useRef(false)
   const jumpVelocity = useRef(0)
   const artworkRefs = useRef(new Map())
@@ -165,6 +170,13 @@ function GalleryRoom({
   useEffect(() => {
     controlsPausedRef.current = controlsPaused
   }, [controlsPaused])
+
+  useEffect(() => {
+    thirdPersonRef.current = thirdPerson
+    if (!thirdPerson && playerPositionRef.current) {
+      camera.position.copy(playerPositionRef.current)
+    }
+  }, [camera, thirdPerson])
 
   const isArtworkInteractable = (artwork) => {
     const artworkGroup = artworkRefs.current.get(artwork.id)
@@ -248,9 +260,9 @@ function GalleryRoom({
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (controlsPausedRef.current) return
+      if (isEditableTarget(event.target)) return
 
       if (event.code === 'KeyR') {
-        if (isEditableTarget(event.target)) return
         const nearbyArtwork = nearbyArtworkRef.current
         if (nearbyArtwork) {
           event.preventDefault()
@@ -260,10 +272,14 @@ function GalleryRoom({
       }
 
       switch (event.code) {
-        case 'KeyW': moveForward.current = true; event.preventDefault(); break
-        case 'KeyS': moveBackward.current = true; event.preventDefault(); break
-        case 'KeyA': moveLeft.current = true; event.preventDefault(); break
-        case 'KeyD': moveRight.current = true; event.preventDefault(); break
+        case 'KeyW':
+        case 'ArrowUp': moveForward.current = true; event.preventDefault(); break
+        case 'KeyS':
+        case 'ArrowDown': moveBackward.current = true; event.preventDefault(); break
+        case 'KeyA':
+        case 'ArrowLeft': moveLeft.current = true; event.preventDefault(); break
+        case 'KeyD':
+        case 'ArrowRight': moveRight.current = true; event.preventDefault(); break
         case 'Space': 
           event.preventDefault()
           if (!isJumping.current) {
@@ -276,10 +292,14 @@ function GalleryRoom({
 
     const handleKeyUp = (event) => {
       switch (event.code) {
-        case 'KeyW': moveForward.current = false; break
-        case 'KeyS': moveBackward.current = false; break
-        case 'KeyA': moveLeft.current = false; break
-        case 'KeyD': moveRight.current = false; break
+        case 'KeyW':
+        case 'ArrowUp': moveForward.current = false; break
+        case 'KeyS':
+        case 'ArrowDown': moveBackward.current = false; break
+        case 'KeyA':
+        case 'ArrowLeft': moveLeft.current = false; break
+        case 'KeyD':
+        case 'ArrowRight': moveRight.current = false; break
       }
     }
 
@@ -294,6 +314,10 @@ function GalleryRoom({
 
   useFrame((state, delta) => {
     const speed = 5
+    if (!playerPositionRef.current) {
+      playerPositionRef.current = camera.position.clone()
+    }
+    const playerPosition = playerPositionRef.current
 
     if (controlsPausedRef.current) {
       moveForward.current = false
@@ -331,12 +355,15 @@ function GalleryRoom({
     // Touch camera input feeds the same camera used by desktop pointer lock.
     // The overlay only writes deltas into inputRef; applying them here keeps
     // movement, collision, and multiplayer position updates in one loop.
-    if (touchEnabled && inputRef?.current) {
+    if (touchEnabled || thirdPersonRef.current) {
       // Keep the camera upright. Only yaw and pitch are user-controlled;
       // preserving any inherited Z rotation makes the whole gallery appear
       // diagonally tilted after switching into touch mode.
       camera.rotation.order = 'YXZ'
       camera.rotation.z = 0
+    }
+
+    if (touchEnabled && inputRef?.current) {
       const { lookDeltaX = 0, lookDeltaY = 0 } = inputRef.current
       if (lookDeltaX || lookDeltaY) {
         camera.rotation.y -= lookDeltaX * 0.003
@@ -383,12 +410,16 @@ function GalleryRoom({
       moveDir.addScaledVector(forward, -moveY)
     }
     
-    moveDir.normalize()
+    const isMoving = moveDir.lengthSq() > 0.0001
+    if (isMoving) {
+      moveDir.normalize()
+      characterRotation.current = Math.atan2(moveDir.x, moveDir.z)
+    }
     
     // Apply movement with collision detection
     const moveAmount = moveDir.multiplyScalar(speed * delta)
-    const newX = camera.position.x + moveAmount.x
-    const newZ = camera.position.z + moveAmount.z
+    const newX = playerPosition.x + moveAmount.x
+    const newZ = playerPosition.z + moveAmount.z
     
     // Wall collision is resolved once below from the same AABBs used by the
     // visible scene. Keeping one resolver avoids stale doorway checks creating
@@ -405,16 +436,16 @@ function GalleryRoom({
       // Apply jump physics on stairs
       if (isJumping.current) {
         jumpVelocity.current -= 20 * delta // Gravity
-        camera.position.y += jumpVelocity.current * delta
+        playerPosition.y += jumpVelocity.current * delta
         
         // Check if landed on stairs
-        if (camera.position.y <= stairGroundY) {
-          camera.position.y = stairGroundY
+        if (playerPosition.y <= stairGroundY) {
+          playerPosition.y = stairGroundY
           isJumping.current = false
           jumpVelocity.current = 0
         }
       } else {
-        camera.position.y = THREE.MathUtils.lerp(camera.position.y, stairGroundY, 0.1)
+        playerPosition.y = THREE.MathUtils.lerp(playerPosition.y, stairGroundY, 0.1)
       }
     }
     
@@ -422,20 +453,20 @@ function GalleryRoom({
     // the real route, so it has no collision volume anymore.
     // Second floor (full structure at y=4, check if player is high enough and NOT on staircase)
     // Also prevent walking through floor opening above staircase
-    if (camera.position.y > 4 && !(newX > 6 && newX < 10 && newZ > 9.5 && newZ < 19.5)) {
+    if (playerPosition.y > 4 && !(newX > 6 && newX < 10 && newZ > 9.5 && newZ < 19.5)) {
       // Apply jump physics on second floor
       if (isJumping.current) {
         jumpVelocity.current -= 20 * delta // Gravity
-        camera.position.y += jumpVelocity.current * delta
+        playerPosition.y += jumpVelocity.current * delta
         
         // Check if landed on second floor
-        if (camera.position.y <= 5.8) {
-          camera.position.y = 5.8
+        if (playerPosition.y <= 5.8) {
+          playerPosition.y = 5.8
           isJumping.current = false
           jumpVelocity.current = 0
         }
       } else {
-        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 5.8, 0.1)
+        playerPosition.y = THREE.MathUtils.lerp(playerPosition.y, 5.8, 0.1)
       }
       
       // Prevent walking through floor opening above staircase on second floor
@@ -446,20 +477,20 @@ function GalleryRoom({
       
     }
     // Ground floor (not on staircase and not on second floor)
-    if (camera.position.y <= 4 && !(newX > 6 && newX < 10 && newZ > 9.5 && newZ < 19.5)) {
+    if (playerPosition.y <= 4 && !(newX > 6 && newX < 10 && newZ > 9.5 && newZ < 19.5)) {
       // Apply jump physics
       if (isJumping.current) {
         jumpVelocity.current -= 20 * delta // Gravity
-        camera.position.y += jumpVelocity.current * delta
+        playerPosition.y += jumpVelocity.current * delta
         
         // Check if landed
-        if (camera.position.y <= 1.8) {
-          camera.position.y = 1.8
+        if (playerPosition.y <= 1.8) {
+          playerPosition.y = 1.8
           isJumping.current = false
           jumpVelocity.current = 0
         }
       } else {
-        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.8, 0.1)
+        playerPosition.y = THREE.MathUtils.lerp(playerPosition.y, 1.8, 0.1)
       }
     }
     
@@ -471,31 +502,61 @@ function GalleryRoom({
     const substeps = Math.max(1, Math.ceil(Math.max(Math.abs(totalX), Math.abs(totalZ)) / (PLAYER_RADIUS * 0.5)))
     const stepX = totalX / substeps
     const stepZ = totalZ / substeps
-    let resolvedX = camera.position.x
-    let resolvedZ = camera.position.z
+    let resolvedX = playerPosition.x
+    let resolvedZ = playerPosition.z
 
     for (let step = 0; step < substeps; step += 1) {
       const candidateX = resolvedX + stepX
-      if (!collidesWithWall(candidateX, resolvedZ, camera.position.y)) resolvedX = candidateX
+      if (!collidesWithWall(candidateX, resolvedZ, playerPosition.y)) resolvedX = candidateX
 
       const candidateZ = resolvedZ + stepZ
-      if (!collidesWithWall(resolvedX, candidateZ, camera.position.y)) resolvedZ = candidateZ
+      if (!collidesWithWall(resolvedX, candidateZ, playerPosition.y)) resolvedZ = candidateZ
     }
 
-    camera.position.x = resolvedX
-    camera.position.z = resolvedZ
+    playerPosition.x = resolvedX
+    playerPosition.z = resolvedZ
+
+    // In third-person mode the camera follows behind the same player position
+    // used for collision and multiplayer sync. The camera's yaw still comes
+    // from pointer lock or touch dragging, so movement and looking remain
+    // connected to the existing controls.
+    if (thirdPersonRef.current) {
+      const cameraForward = new THREE.Vector3()
+      camera.getWorldDirection(cameraForward)
+      cameraForward.y = 0
+      if (cameraForward.lengthSq() < 0.0001) cameraForward.set(0, 0, -1)
+      cameraForward.normalize()
+      const followDistance = 4.5
+      camera.position.set(
+        playerPosition.x - cameraForward.x * followDistance,
+        playerPosition.y + 0.7,
+        playerPosition.z - cameraForward.z * followDistance
+      )
+    } else {
+      camera.position.copy(playerPosition)
+    }
 
     // Emit position change if moved significantly
-    const currentPosition = [camera.position.x, camera.position.y, camera.position.z]
+    const currentPosition = [playerPosition.x, playerPosition.y, playerPosition.z]
     const distance = Math.sqrt(
       Math.pow(currentPosition[0] - lastPosition.current[0], 2) +
       Math.pow(currentPosition[1] - lastPosition.current[1], 2) +
       Math.pow(currentPosition[2] - lastPosition.current[2], 2)
     )
     
-    if (distance > 0.1 && onPositionChange) {
+    const characterState = {
+      rotationY: characterRotation.current,
+      isMoving,
+      isJumping: isJumping.current,
+    }
+    const stateChanged = characterState.isMoving !== lastCharacterState.current.isMoving ||
+      characterState.isJumping !== lastCharacterState.current.isJumping ||
+      Math.abs(characterState.rotationY - lastCharacterState.current.rotationY) > 0.04
+
+    if ((distance > 0.1 || stateChanged) && onPositionChange) {
       lastPosition.current = currentPosition
-      onPositionChange(currentPosition)
+      lastCharacterState.current = characterState
+      onPositionChange(currentPosition, characterState)
     }
   })
 

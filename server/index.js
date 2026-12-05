@@ -21,7 +21,10 @@ io.on('connection', (socket) => {
       id: socket.id,
       displayName: user.displayName,
       avatarType: user.avatarType,
-      position: [0, 0, 0]
+      position: [0, 1.8, 5],
+      rotationY: 0,
+      isMoving: false,
+      isJumping: false
     }
     
     socket.emit('players', players)
@@ -29,11 +32,27 @@ io.on('connection', (socket) => {
     console.log(`${user.displayName} joined the gallery`)
   })
 
-  socket.on('move', (position) => {
-    if (players[socket.id]) {
-      players[socket.id].position = position
-      socket.broadcast.emit('playerMoved', { id: socket.id, position })
-    }
+  socket.on('move', (payload) => {
+    if (!players[socket.id]) return
+
+    // Accept the old position-array payload as well as the richer animated
+    // character state used by the current client.
+    const movement = Array.isArray(payload) ? { position: payload } : payload
+    if (!movement || !Array.isArray(movement.position) || movement.position.length < 3) return
+
+    const player = players[socket.id]
+    player.position = movement.position.slice(0, 3).map(Number)
+    if (Number.isFinite(movement.rotationY)) player.rotationY = movement.rotationY
+    player.isMoving = Boolean(movement.isMoving)
+    player.isJumping = Boolean(movement.isJumping)
+
+    socket.broadcast.emit('playerMoved', {
+      id: socket.id,
+      position: player.position,
+      rotationY: player.rotationY,
+      isMoving: player.isMoving,
+      isJumping: player.isJumping,
+    })
   })
 
   socket.on('chatMessage', (message) => {

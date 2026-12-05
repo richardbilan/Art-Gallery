@@ -29,6 +29,31 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
+.third-person-button {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: max(20px, env(safe-area-inset-left));
+  z-index: 100;
+  padding: 10px 16px;
+  border: 1px solid rgba(212, 175, 55, 0.72);
+  border-radius: 999px;
+  background: rgba(27, 18, 12, 0.82);
+  backdrop-filter: blur(10px);
+  color: #fff6dc;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.third-person-button:hover,
+.third-person-button[aria-pressed='true'] {
+  background: rgba(108, 73, 28, 0.92);
+}
+
+.third-person-button:active {
+  transform: scale(0.96);
+}
+
 .artwork-interaction-prompt {
   position: fixed;
   left: 50%;
@@ -48,6 +73,13 @@
 }
 
 @media (max-width: 700px) {
+  .third-person-button {
+    top: calc(max(18px, env(safe-area-inset-top)) + 52px);
+    left: max(16px, env(safe-area-inset-left));
+    padding: 8px 12px;
+    font-size: 0.76rem;
+  }
+
   .logout-button {
     padding: 8px 14px;
     font-size: 0.8rem;

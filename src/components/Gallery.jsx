@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { io } from 'socket.io-client'
 import GalleryRoom from './GalleryRoom'
 import OtherPlayer from './OtherPlayer'
+import VisitorCharacter from './VisitorCharacter'
 import ChatUI from './ChatUI'
 import MobileControls from './MobileControls'
 import ArtworkInfoPanel from './ArtworkInfoPanel'
@@ -27,8 +28,14 @@ const detectTouchDevice = () => {
 function Gallery({ user, onLogout }) {
   const [players, setPlayers] = useState({})
   const [chatMessages, setChatMessages] = useState([])
-  const [myPosition, setMyPosition] = useState([0, 1.6, 5])
+  const [myPosition, setMyPosition] = useState([0, 1.8, 5])
+  const [myCharacterState, setMyCharacterState] = useState({
+    rotationY: 0,
+    isMoving: false,
+    isJumping: false,
+  })
   const [isTouchDevice, setIsTouchDevice] = useState(detectTouchDevice)
+  const [thirdPerson, setThirdPerson] = useState(false)
   const [nearbyArtworkId, setNearbyArtworkId] = useState(null)
   const [selectedArtworkId, setSelectedArtworkId] = useState(null)
   const inputRef = useRef({
@@ -55,6 +62,9 @@ function Gallery({ user, onLogout }) {
   }, [])
 
   const selectedArtwork = artworks.find((artwork) => artwork.id === selectedArtworkId) ?? null
+  const latestLocalChatMessage = [...chatMessages]
+    .reverse()
+    .find((message) => message.playerId === user.id || message.playerId === socket.id)
 
   useEffect(() => {
     if (selectedArtwork && document.pointerLockElement) {
@@ -91,10 +101,12 @@ function Gallery({ user, onLogout }) {
       setPlayers(prev => ({ ...prev, [player.id]: player }))
     })
 
-    socket.on('playerMoved', ({ id, position }) => {
+    socket.on('playerMoved', ({ id, position, rotationY, isMoving, isJumping }) => {
       setPlayers(prev => ({
         ...prev,
-        [id]: prev[id] ? { ...prev[id], position } : prev[id]
+        [id]: prev[id]
+          ? { ...prev[id], position, rotationY, isMoving, isJumping }
+          : prev[id]
       }))
     })
 
@@ -129,14 +141,23 @@ function Gallery({ user, onLogout }) {
     }
   }
 
-  const handleMove = (position) => {
+  const handleMove = (position, characterState = {}) => {
     setMyPosition(position)
-    socket.emit('move', position)
+    setMyCharacterState(characterState)
+    socket.emit('move', { position, ...characterState })
   }
 
   return (
     <div className="gallery-container">
       <button className="logout-button" onClick={onLogout}>Exit Gallery</button>
+      <button
+        type="button"
+        className="third-person-button"
+        aria-pressed={thirdPerson}
+        onClick={() => setThirdPerson((current) => !current)}
+      >
+        {thirdPerson ? '1st Person' : '3rd Person'}
+      </button>
       
       <Canvas shadows camera={{ position: [0, 1.8, 5], fov: 75 }}>
         <ambientLight intensity={0.5} />
@@ -150,17 +171,32 @@ function Gallery({ user, onLogout }) {
           onPositionChange={handleMove}
           inputRef={inputRef}
           touchEnabled={isTouchDevice}
+          thirdPerson={thirdPerson}
           controlsPaused={Boolean(selectedArtwork)}
           onArtworkCandidate={handleArtworkCandidate}
           onArtworkSelect={handleArtworkSelect}
         />
+
+        {thirdPerson && (
+          <VisitorCharacter
+            isLocal
+            player={{
+              id: user.id,
+              displayName: user.displayName,
+              avatarType: user.avatarType,
+              position: myPosition,
+              ...myCharacterState,
+            }}
+            chatMessage={latestLocalChatMessage}
+          />
+        )}
         
         {Object.entries(players).map(([id, player]) => (
-          id !== user.id && (
+          id !== socket.id && (
             <OtherPlayer
               key={id}
               player={player}
-              chatMessage={chatMessages.find(m => m.playerId === id)}
+              chatMessage={[...chatMessages].reverse().find((message) => message.playerId === id)}
             />
           )
         ))}
