@@ -50,6 +50,7 @@ function Gallery({ user, onLogout }) {
     tapY: 0,
     tapRequested: false,
   })
+  const pendingLocalMessagesRef = useRef(new Map())
 
   const handleArtworkCandidate = useCallback((artworkId) => {
     setNearbyArtworkId(artworkId)
@@ -118,6 +119,15 @@ function Gallery({ user, onLogout }) {
       })
     }
     const handleChatMessage = ({ playerId, message, playerName }) => {
+      if (playerId === socket.id) {
+        const pendingCount = pendingLocalMessagesRef.current.get(message) ?? 0
+        if (pendingCount > 0) {
+          if (pendingCount === 1) pendingLocalMessagesRef.current.delete(message)
+          else pendingLocalMessagesRef.current.set(message, pendingCount - 1)
+          return
+        }
+      }
+
       setChatMessages(prev => [...prev, { playerId, message, playerName, timestamp: Date.now() }])
       setTimeout(() => {
         setChatMessages(prev => prev.filter(msg => Date.now() - msg.timestamp < 5000))
@@ -150,8 +160,29 @@ function Gallery({ user, onLogout }) {
   }, [user])
 
   const handleSendMessage = (message) => {
-    if (message.trim()) {
-      socket.emit('chatMessage', message)
+    const trimmedMessage = message.trim()
+    if (trimmedMessage) {
+      const pendingCount = pendingLocalMessagesRef.current.get(trimmedMessage) ?? 0
+      pendingLocalMessagesRef.current.set(trimmedMessage, pendingCount + 1)
+
+      const timestamp = Date.now()
+      setChatMessages(prev => [
+        ...prev,
+        {
+          playerId: socket.id || user.id,
+          message: trimmedMessage,
+          playerName: user.displayName,
+          timestamp,
+        },
+      ])
+      setTimeout(() => {
+        setChatMessages(prev => prev.filter(msg => Date.now() - msg.timestamp < 5000))
+        const remaining = pendingLocalMessagesRef.current.get(trimmedMessage) ?? 0
+        if (remaining <= 1) pendingLocalMessagesRef.current.delete(trimmedMessage)
+        else pendingLocalMessagesRef.current.set(trimmedMessage, remaining - 1)
+      }, 5000)
+
+      socket.emit('chatMessage', trimmedMessage)
     }
   }
 
