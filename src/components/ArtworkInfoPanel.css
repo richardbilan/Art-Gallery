@@ -1,0 +1,189 @@
+.artwork-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: rgba(7, 5, 3, 0.62);
+  backdrop-filter: blur(5px);
+  touch-action: auto;
+}
+
+.artwork-info-panel {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: min(720px, 92vh);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.9) rgba(19, 13, 9, 0.82);
+  border: 1px solid rgba(212, 175, 55, 0.58);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(37, 23, 14, 0.98), rgba(11, 10, 9, 0.98));
+  color: #fff;
+  box-shadow: 0 18px 70px rgba(0, 0, 0, 0.62), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.artwork-info-panel::-webkit-scrollbar {
+  width: 10px;
+}
+
+.artwork-info-panel::-webkit-scrollbar-track {
+  margin: 12px 0;
+  border-radius: 999px;
+  background: rgba(19, 13, 9, 0.82);
+}
+
+.artwork-info-panel::-webkit-scrollbar-thumb {
+  min-height: 72px;
+  border: 2px solid rgba(19, 13, 9, 0.82);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e2c15a, #9b7422);
+}
+
+.artwork-info-panel::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #f2d778, #c29631);
+}
+
+.artwork-panel-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.artwork-panel-close:hover {
+  background: rgba(212, 175, 55, 0.28);
+}
+
+.artwork-panel-content {
+  display: block;
+  padding: 36px 38px 42px;
+}
+
+.artwork-panel-content::after {
+  display: table;
+  clear: both;
+  content: '';
+}
+
+.artwork-panel-copy {
+  display: flow-root;
+}
+
+.artwork-panel-image-wrap {
+  float: left;
+  shape-outside: margin-box;
+  width: min(280px, 35%);
+  box-sizing: border-box;
+  margin: 0 30px 28px 0;
+  padding: 10px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: #1b120c;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+
+.artwork-panel-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #292929;
+}
+
+.artwork-panel-eyebrow {
+  margin: 0 0 8px;
+  color: #d4af37;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.artwork-panel-copy h2 {
+  margin: 0;
+  padding-right: 36px;
+  color: #fff6dc;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.8rem, 4vw, 2.7rem);
+  font-weight: 500;
+}
+
+.artwork-panel-artist {
+  margin: 8px 0 24px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 1rem;
+}
+
+.artwork-panel-meta {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 24px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+}
+
+.artwork-panel-meta div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 12px;
+}
+
+.artwork-panel-meta dt {
+  color: #d4af37;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.artwork-panel-meta dd {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.artwork-panel-description {
+  margin: 24px 0 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.98rem;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+@media (max-width: 620px) {
+  .artwork-panel-backdrop {
+    align-items: flex-end;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .artwork-info-panel {
+    max-height: 88vh;
+    border-radius: 14px;
+  }
+
+  .artwork-panel-content {
+    padding: 24px 22px 30px;
+  }
+
+  .artwork-panel-image-wrap {
+    float: none;
+    width: min(230px, 72vw);
+    margin: 0 auto 22px;
+  }
+
+  .artwork-panel-copy h2 {
+    font-size: 1.75rem;
+  }
+
+  .artwork-panel-description {
+    font-size: 0.9rem;
+  }
+}

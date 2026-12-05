@@ -1,43 +1,8 @@
 import { useRef, useEffect } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame, useThree, useLoader } from '@react-three/fiber'
+import { Text } from '@react-three/drei'
 import * as THREE from 'three'
-
-const artworks = [
-  // North Room
-  { id: 1, position: [-4, 2.2, -19], rotation: [0, 0, 0], title: 'Northern Light', color: '#74b9ff' },
-  { id: 2, position: [4, 2.2, -19], rotation: [0, 0, 0], title: 'Arctic Dawn', color: '#81ecec' },
-  { id: 3, position: [-19, 2.2, -14], rotation: [0, Math.PI / 2, 0], title: 'Ice Palace', color: '#a29bfe' },
-  { id: 4, position: [-19, 2.2, -6], rotation: [0, Math.PI / 2, 0], title: 'Frozen Lake', color: '#dfe6e9' },
-  // South Room
-  { id: 5, position: [-4, 2.2, 19], rotation: [0, Math.PI, 0], title: 'Southern Sun', color: '#fdcb6e' },
-  { id: 6, position: [4, 2.2, 19], rotation: [0, Math.PI, 0], title: 'Desert Rose', color: '#e17055' },
-  { id: 7, position: [19, 2.2, -6], rotation: [0, -Math.PI / 2, 0], title: 'Canyon Wall', color: '#d63031' },
-  { id: 8, position: [19, 2.2, 6], rotation: [0, -Math.PI / 2, 0], title: 'Red Rocks', color: '#e84393' },
-  // Main Hall
-  { id: 9, position: [-9.4, 2.2, -5], rotation: [0, Math.PI / 2, 0], title: 'Gallery View', color: '#6c5ce7' },
-  { id: 10, position: [-9.4, 2.2, 5], rotation: [0, Math.PI / 2, 0], title: 'Morning Light', color: '#a29bfe' },
-  // Passage artwork on the new gallery side
-  { id: 11, position: [19.4, 2.2, 8], rotation: [0, -Math.PI / 2, 0], title: 'Hidden Path', color: '#fd79a8' },
-  // New Extended Gallery Room
-  { id: 12, position: [29.4, 2.2, -10], rotation: [0, -Math.PI / 2, 0], title: 'Eternal Echo', color: '#00cec9' },
-  { id: 13, position: [29.4, 2.2, 10], rotation: [0, -Math.PI / 2, 0], title: 'Silent Dreams', color: '#e17055' },
-  { id: 14, position: [25, 2.2, -19.4], rotation: [0, 0, 0], title: 'Cosmic Flow', color: '#fdcb6e' },
-  { id: 15, position: [25, 2.2, 19.4], rotation: [0, Math.PI, 0], title: 'Urban Pulse', color: '#6c5ce7' },
-  // Additional pieces fill the open wall bays without narrowing any passage.
-  { id: 16, position: [-9.4, 2.2, -8], rotation: [0, Math.PI / 2, 0], title: 'Quiet Current', color: '#00b894' },
-  { id: 17, position: [-9.4, 2.2, 8], rotation: [0, Math.PI / 2, 0], title: 'Soft Horizon', color: '#0984e3' },
-  { id: 18, position: [9.4, 2.2, -8], rotation: [0, -Math.PI / 2, 0], title: 'Night Garden', color: '#6c5ce7' },
-  { id: 19, position: [9.4, 2.2, 8], rotation: [0, -Math.PI / 2, 0], title: 'Open Sky', color: '#81ecec' },
-  { id: 20, position: [19.4, 2.2, -14], rotation: [0, -Math.PI / 2, 0], title: 'Stone and Light', color: '#e17055' },
-  { id: 21, position: [19.4, 2.2, 14], rotation: [0, -Math.PI / 2, 0], title: 'After Rain', color: '#a29bfe' },
-  { id: 22, position: [29.4, 2.2, 0], rotation: [0, -Math.PI / 2, 0], title: 'Still Water', color: '#55efc4' },
-  { id: 23, position: [22, 2.2, -19.4], rotation: [0, 0, 0], title: 'First Light', color: '#fab1a0' },
-  { id: 24, position: [28, 2.2, -19.4], rotation: [0, 0, 0], title: 'Blue Hour', color: '#74b9ff' },
-  { id: 25, position: [22, 2.2, 19.4], rotation: [0, Math.PI, 0], title: 'Warm Stone', color: '#ffeaa7' },
-  { id: 26, position: [28, 2.2, 19.4], rotation: [0, Math.PI, 0], title: 'Deep Field', color: '#b2bec3' },
-  { id: 27, position: [0, 2.2, -19.4], rotation: [0, 0, 0], title: 'Northern Thread', color: '#fd79a8' },
-  { id: 28, position: [0, 2.2, 19.4], rotation: [0, Math.PI, 0], title: 'Southern Thread', color: '#00cec9' },
-]
+import { artworks } from '../data/artworks'
 
 // Collision footprints for the visible wall boxes. Keeping these in the same
 // coordinate system as the meshes prevents the camera from entering walls or
@@ -154,8 +119,29 @@ const WALL_DECORATIONS = [
   { id: 'upper-south-front', axis: 'x', length: 20, center: [0, 0, 20], bottomY: 4, topY: 8.5, sides: [-1] },
 ]
 
-function GalleryRoom({ onPositionChange, inputRef, touchEnabled = false }) {
-  const { camera } = useThree()
+const ARTWORK_INTERACTION_DISTANCE = 4.5
+const ARTWORK_FACING_DOT = 0.62
+
+function isEditableTarget(target) {
+  return typeof HTMLElement !== 'undefined' && target instanceof HTMLElement && (
+    target.isContentEditable ||
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+  )
+}
+
+function GalleryRoom({
+  onPositionChange,
+  inputRef,
+  touchEnabled = false,
+  controlsPaused = false,
+  onArtworkCandidate,
+  onArtworkSelect,
+}) {
+  const { camera, scene, gl } = useThree()
+  const artworkTextures = useLoader(THREE.TextureLoader, artworks.map((artwork) => artwork.image))
+  artworkTextures.forEach((texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace
+  })
   const moveForward = useRef(false)
   const moveBackward = useRef(false)
   const moveLeft = useRef(false)
@@ -163,9 +149,116 @@ function GalleryRoom({ onPositionChange, inputRef, touchEnabled = false }) {
   const lastPosition = useRef([0, 0, 0])
   const isJumping = useRef(false)
   const jumpVelocity = useRef(0)
+  const artworkRefs = useRef(new Map())
+  const nearbyArtworkRef = useRef(null)
+  const controlsPausedRef = useRef(controlsPaused)
+  const interactionRaycaster = useRef(new THREE.Raycaster())
+  const interactionVectors = useRef({
+    artworkPosition: new THREE.Vector3(),
+    toArtwork: new THREE.Vector3(),
+    artworkNormal: new THREE.Vector3(),
+    toCamera: new THREE.Vector3(),
+    cameraForward: new THREE.Vector3(),
+    artworkQuaternion: new THREE.Quaternion(),
+  })
+
+  useEffect(() => {
+    controlsPausedRef.current = controlsPaused
+  }, [controlsPaused])
+
+  const isArtworkInteractable = (artwork) => {
+    const artworkGroup = artworkRefs.current.get(artwork.id)
+    if (!artworkGroup) return false
+
+    const {
+      artworkPosition,
+      toArtwork,
+      artworkNormal,
+      toCamera,
+      cameraForward,
+      artworkQuaternion,
+    } = interactionVectors.current
+
+    artworkGroup.getWorldPosition(artworkPosition)
+    toArtwork.subVectors(artworkPosition, camera.position)
+    const distance = toArtwork.length()
+    if (distance > ARTWORK_INTERACTION_DISTANCE || distance < 0.01) return false
+
+    toArtwork.normalize()
+    camera.getWorldDirection(cameraForward)
+    if (cameraForward.dot(toArtwork) < ARTWORK_FACING_DOT) return false
+
+    artworkNormal.set(0, 0, 1).applyQuaternion(artworkGroup.getWorldQuaternion(artworkQuaternion)).normalize()
+    toCamera.subVectors(camera.position, artworkPosition).normalize()
+    if (artworkNormal.dot(toCamera) < ARTWORK_FACING_DOT) return false
+
+    const raycaster = interactionRaycaster.current
+    raycaster.set(camera.position, toArtwork)
+    raycaster.far = distance + 0.15
+    const firstHit = raycaster.intersectObjects(scene.children, true)[0]
+    if (!firstHit) return false
+
+    let hitNode = firstHit.object
+    while (hitNode) {
+      if (hitNode === artworkGroup) return true
+      hitNode = hitNode.parent
+    }
+    return false
+  }
+
+  const findNearestArtwork = () => {
+    const candidates = artworks
+      .filter((artwork) => isArtworkInteractable(artwork))
+      .sort((first, second) => {
+        const firstGroup = artworkRefs.current.get(first.id)
+        const secondGroup = artworkRefs.current.get(second.id)
+        const firstDistance = firstGroup?.position.distanceTo(camera.position) ?? Infinity
+        const secondDistance = secondGroup?.position.distanceTo(camera.position) ?? Infinity
+        return firstDistance - secondDistance
+      })
+    return candidates[0] ?? null
+  }
+
+  const findArtworkFromTap = (clientX, clientY) => {
+    const bounds = gl.domElement.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return null
+
+    const pointer = new THREE.Vector2(
+      ((clientX - bounds.left) / bounds.width) * 2 - 1,
+      -((clientY - bounds.top) / bounds.height) * 2 + 1
+    )
+    const raycaster = interactionRaycaster.current
+    raycaster.setFromCamera(pointer, camera)
+    raycaster.far = Infinity
+    const firstHit = raycaster.intersectObjects(scene.children, true)[0]
+    if (!firstHit) return null
+
+    let hitNode = firstHit.object
+    while (hitNode) {
+      for (const [artworkId, artworkGroup] of artworkRefs.current.entries()) {
+        if (hitNode === artworkGroup) {
+          return artworks.find((artwork) => artwork.id === artworkId) ?? null
+        }
+      }
+      hitNode = hitNode.parent
+    }
+    return null
+  }
 
   useEffect(() => {
     const handleKeyDown = (event) => {
+      if (controlsPausedRef.current) return
+
+      if (event.code === 'KeyR') {
+        if (isEditableTarget(event.target)) return
+        const nearbyArtwork = nearbyArtworkRef.current
+        if (nearbyArtwork) {
+          event.preventDefault()
+          onArtworkSelect?.(nearbyArtwork)
+        }
+        return
+      }
+
       switch (event.code) {
         case 'KeyW': moveForward.current = true; event.preventDefault(); break
         case 'KeyS': moveBackward.current = true; event.preventDefault(); break
@@ -197,10 +290,43 @@ function GalleryRoom({ onPositionChange, inputRef, touchEnabled = false }) {
       document.removeEventListener('keydown', handleKeyDown)
       document.removeEventListener('keyup', handleKeyUp)
     }
-  }, [])
+  }, [onArtworkSelect])
 
   useFrame((state, delta) => {
     const speed = 5
+
+    if (controlsPausedRef.current) {
+      moveForward.current = false
+      moveBackward.current = false
+      moveLeft.current = false
+      moveRight.current = false
+      isJumping.current = false
+      jumpVelocity.current = 0
+      if (inputRef?.current) {
+        inputRef.current.moveX = 0
+        inputRef.current.moveY = 0
+        inputRef.current.lookDeltaX = 0
+        inputRef.current.lookDeltaY = 0
+        inputRef.current.jumpRequested = false
+      }
+      return
+    }
+
+    if (inputRef?.current?.tapRequested) {
+      const { tapX, tapY } = inputRef.current
+      inputRef.current.tapRequested = false
+      const tappedArtwork = findArtworkFromTap(tapX, tapY)
+      if (tappedArtwork && isArtworkInteractable(tappedArtwork)) {
+        onArtworkSelect?.(tappedArtwork.id)
+      }
+    }
+
+    const nearbyArtwork = findNearestArtwork()
+    const nearbyArtworkId = nearbyArtwork?.id ?? null
+    if (nearbyArtworkRef.current !== nearbyArtworkId) {
+      nearbyArtworkRef.current = nearbyArtworkId
+      onArtworkCandidate?.(nearbyArtworkId)
+    }
 
     // Touch camera input feeds the same camera used by desktop pointer lock.
     // The overlay only writes deltas into inputRef; applying them here keeps
@@ -863,22 +989,31 @@ function GalleryRoom({ onPositionChange, inputRef, touchEnabled = false }) {
       ))}
 
       {/* Artworks with enhanced frames and spotlights */}
-      {artworks.map((artwork) => (
-        <group key={artwork.id} position={artwork.position} rotation={artwork.rotation}>
-          {/* A few original artworks keep a soft highlight. The new pieces
-              use ambient and gap lighting so the scene stays within the
-              browser's WebGL light budget. */}
-          {artwork.id <= 15 && artwork.id % 3 === 0 && (
-            <spotLight
-              position={[0, 3, 2]}
-              angle={0.3}
-              penumbra={0.5}
-              intensity={1.3}
-              color="#ffffff"
-              castShadow={false}
-              target-position={[0, 0, 0]}
-            />
-          )}
+      {artworks.map((artwork, artworkIndex) => (
+        <group
+          key={artwork.id}
+          ref={(node) => {
+            if (node) artworkRefs.current.set(artwork.id, node)
+            else artworkRefs.current.delete(artwork.id)
+          }}
+          position={artwork.position}
+          rotation={artwork.rotation}
+          onClick={(event) => {
+            event.stopPropagation()
+            if (!controlsPausedRef.current && isArtworkInteractable(artwork)) {
+              onArtworkSelect?.(artwork.id)
+            }
+          }}
+        >
+          {/* Each frame has its own soft display light so artwork remains
+              readable even in the darker rooms and passageways. */}
+          <pointLight
+            position={[0, 0, 1.1]}
+            intensity={0.9}
+            distance={4.5}
+            decay={2}
+            color="#fff4df"
+          />
           
           {/* Outer ornate frame */}
           <mesh position={[0, 0, -0.15]}>
@@ -893,7 +1028,7 @@ function GalleryRoom({ onPositionChange, inputRef, touchEnabled = false }) {
           {/* Canvas with shadow */}
           <mesh position={[0, 0, -0.05]}>
             <planeGeometry args={[2, 2]} />
-            <meshStandardMaterial color={artwork.color} roughness={0.8} />
+            <meshBasicMaterial map={artworkTextures[artworkIndex]} toneMapped={false} />
           </mesh>
           {/* Glass effect */}
           <mesh position={[0, 0, 0.02]}>
@@ -911,6 +1046,18 @@ function GalleryRoom({ onPositionChange, inputRef, touchEnabled = false }) {
             <boxGeometry args={[1.8, 0.25, 0.08]} />
             <meshStandardMaterial color="#b8860b" roughness={0.3} metalness={0.6} />
           </mesh>
+          <Text
+            position={[0, -1.4, 0.16]}
+            fontSize={0.14}
+            maxWidth={1.65}
+            lineHeight={1}
+            textAlign="center"
+            anchorX="center"
+            anchorY="middle"
+            color="#fff4cf"
+          >
+            {artwork.title}
+          </Text>
           {/* Wall shadow behind artwork */}
           <mesh position={[0, 0, -0.2]}>
             <planeGeometry args={[2.5, 2.5]} />

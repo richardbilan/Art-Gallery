@@ -58,6 +58,9 @@ function MobileControls({ inputRef }) {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -69,13 +72,23 @@ function MobileControls({ inputRef }) {
     event.preventDefault()
     inputRef.current.lookDeltaX += event.clientX - activePointer.x
     inputRef.current.lookDeltaY += event.clientY - activePointer.y
+    activePointer.moved = activePointer.moved || Math.hypot(
+      event.clientX - activePointer.startX,
+      event.clientY - activePointer.startY
+    ) > 8
     activePointer.x = event.clientX
     activePointer.y = event.clientY
   }
 
   const handleCameraPointerUp = (event) => {
-    if (cameraPointer.current?.id !== event.pointerId) return
+    const activePointer = cameraPointer.current
+    if (activePointer?.id !== event.pointerId) return
     event.preventDefault()
+    if (event.type !== 'pointercancel' && !activePointer.moved) {
+      inputRef.current.tapX = event.clientX
+      inputRef.current.tapY = event.clientY
+      inputRef.current.tapRequested = true
+    }
     cameraPointer.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
@@ -94,6 +107,7 @@ function MobileControls({ inputRef }) {
     inputRef.current.lookDeltaX = 0
     inputRef.current.lookDeltaY = 0
     inputRef.current.jumpRequested = false
+    inputRef.current.tapRequested = false
   }, [inputRef])
 
   return (

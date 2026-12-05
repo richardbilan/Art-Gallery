@@ -1,11 +1,13 @@
 import { Canvas } from '@react-three/fiber'
 import { PointerLockControls } from '@react-three/drei'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { io } from 'socket.io-client'
 import GalleryRoom from './GalleryRoom'
 import OtherPlayer from './OtherPlayer'
 import ChatUI from './ChatUI'
 import MobileControls from './MobileControls'
+import ArtworkInfoPanel from './ArtworkInfoPanel'
+import { artworks } from '../data/artworks'
 import './Gallery.css'
 
 const socket = io('http://localhost:3001')
@@ -27,13 +29,38 @@ function Gallery({ user, onLogout }) {
   const [chatMessages, setChatMessages] = useState([])
   const [myPosition, setMyPosition] = useState([0, 1.6, 5])
   const [isTouchDevice, setIsTouchDevice] = useState(detectTouchDevice)
+  const [nearbyArtworkId, setNearbyArtworkId] = useState(null)
+  const [selectedArtworkId, setSelectedArtworkId] = useState(null)
   const inputRef = useRef({
     moveX: 0,
     moveY: 0,
     lookDeltaX: 0,
     lookDeltaY: 0,
     jumpRequested: false,
+    tapX: 0,
+    tapY: 0,
+    tapRequested: false,
   })
+
+  const handleArtworkCandidate = useCallback((artworkId) => {
+    setNearbyArtworkId(artworkId)
+  }, [])
+
+  const handleArtworkSelect = useCallback((artworkId) => {
+    setSelectedArtworkId(artworkId)
+  }, [])
+
+  const closeArtworkPanel = useCallback(() => {
+    setSelectedArtworkId(null)
+  }, [])
+
+  const selectedArtwork = artworks.find((artwork) => artwork.id === selectedArtworkId) ?? null
+
+  useEffect(() => {
+    if (selectedArtwork && document.pointerLockElement) {
+      document.exitPointerLock?.()
+    }
+  }, [selectedArtwork])
 
   useEffect(() => {
     const updateDeviceMode = () => setIsTouchDevice(detectTouchDevice())
@@ -123,6 +150,9 @@ function Gallery({ user, onLogout }) {
           onPositionChange={handleMove}
           inputRef={inputRef}
           touchEnabled={isTouchDevice}
+          controlsPaused={Boolean(selectedArtwork)}
+          onArtworkCandidate={handleArtworkCandidate}
+          onArtworkSelect={handleArtworkSelect}
         />
         
         {Object.entries(players).map(([id, player]) => (
@@ -135,12 +165,20 @@ function Gallery({ user, onLogout }) {
           )
         ))}
         
-        {!isTouchDevice && <PointerLockControls />}
+        {!isTouchDevice && !selectedArtwork && <PointerLockControls />}
       </Canvas>
 
       {isTouchDevice && <MobileControls inputRef={inputRef} />}
 
+      {nearbyArtworkId && !selectedArtwork && (
+        <div className="artwork-interaction-prompt" role="status">
+          {isTouchDevice ? 'Tap to View Artwork' : 'Press R to View Artwork'}
+        </div>
+      )}
+
       <ChatUI messages={chatMessages} onSendMessage={handleSendMessage} mobile={isTouchDevice} />
+
+      <ArtworkInfoPanel artwork={selectedArtwork} onClose={closeArtworkPanel} />
     </div>
   )
 }

@@ -29,9 +29,40 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
+.artwork-interaction-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 110;
+  padding: 9px 16px;
+  border: 1px solid rgba(212, 175, 55, 0.7);
+  border-radius: 999px;
+  background: rgba(27, 18, 12, 0.86);
+  backdrop-filter: blur(8px);
+  color: #fff6dc;
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 @media (max-width: 700px) {
   .logout-button {
     padding: 8px 14px;
     font-size: 0.8rem;
+  }
+
+  .artwork-interaction-prompt {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 132px);
+    max-width: calc(100vw - 32px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (pointer: coarse) {
+  .artwork-interaction-prompt {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 132px);
   }
 }

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Original digital study 23">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(260 .5 .5)">
+      <stop offset="0" stop-color="#9b5b52"/>
+      <stop offset="0.56" stop-color="#fab1a0"/>
+      <stop offset="1" stop-color="#ffe8e1"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="800" height="800" fill="url(#background)"/>
+  <circle cx="266" cy="614" r="248" fill="#ffe8e1" opacity=".24" filter="url(#soft)"/>
+  <path d="M-40 466 C 150 316, 310 636, 470 426 S 700 346, 850 516" fill="none" stroke="#ffe8e1" stroke-width="58" opacity=".32"/>
+  <path d="M-30 190 C 190 70, 300 350, 520 190 S 710 120, 850 260" fill="none" stroke="#9b5b52" stroke-width="22" opacity=".52"/>
+  <rect x="76" y="650" width="648" height="8" fill="#ffe8e1" opacity=".7"/>
+  <text x="80" y="704" fill="#ffe8e1" font-family="Arial, sans-serif" font-size="24" letter-spacing="5" opacity=".85">VIRTUAL GALLERY</text>
+</svg>
